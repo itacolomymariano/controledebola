@@ -25,7 +25,6 @@ const INVITE_TITLE = 'Controle de Bola App';
 const BRAND_LOGO_PATH = 'assets/icon/logo_controle_de_bola.png';
 const GOOGLE_PLAY_BADGE_PATH = 'assets/invite/google-play-badge.svg';
 const APP_STORE_BADGE_PATH = 'assets/invite/app-store-badge.svg';
-const TESTER_EMAIL = 'contato@controledebola.com';
 const STORE_BADGE_HEIGHT = 64;
 const STORE_BADGE_GAP = 16;
 
@@ -174,14 +173,8 @@ export class AppInviteShareService {
       'Venha para o Controle de Bola App',
       'a rede social do futebol amador!',
       '',
-      'Android (Google Play — teste interno):',
-      '1. Envie um e-mail da Play Store para:',
-      TESTER_EMAIL,
-      '2. Solicite cadastro nos testes.',
-      '3. Use o link Android abaixo.',
-      '',
-      'iPhone (App Store):',
-      'Use o link da App Store abaixo.',
+      'Android: baixe na Google Play.',
+      'iPhone: baixe na App Store.',
     ];
 
     const padding = 32;
@@ -202,7 +195,6 @@ export class AppInviteShareService {
     measureCtx.font = `500 ${captionFontSize}px Arial, Helvetica, sans-serif`;
     const wrapped = captionLines.flatMap((line) => {
       if (line === '') return [''];
-      if (line === TESTER_EMAIL) return [line];
       return this.wrapText(measureCtx, line, width);
     });
     const captionHeight = wrapped.length * captionLineHeight;
@@ -242,11 +234,8 @@ export class AppInviteShareService {
         textY += captionLineHeight * 0.5;
         continue;
       }
-      const isEmail = line === TESTER_EMAIL;
-      ctx.fillStyle = isEmail ? '#0b5cab' : '#222222';
-      ctx.font = isEmail
-        ? `bold ${captionFontSize}px Arial, Helvetica, sans-serif`
-        : `500 ${captionFontSize}px Arial, Helvetica, sans-serif`;
+      ctx.fillStyle = '#222222';
+      ctx.font = `500 ${captionFontSize}px Arial, Helvetica, sans-serif`;
       ctx.textBaseline = 'alphabetic';
       ctx.fillText(line, padding, textY);
       textY += captionLineHeight;

@@ -192,8 +192,7 @@ splash → (onboarding?) → login/register → (profile-setup?) → tabs/pelada
 | Contato | `contact/feedback`, `contact/support` | `contact-message.service` → Cloud `sendContactMessage` |
 | Mensagens | `inbox` (icone de e-mail do cabecalho) | `app-message.service` → Cloud `18-app-mailbox.js`. Registro permanente por mensagem (`AppMessage`): Entrada/Saida, busca e nao lidas. Inclui inscricao no evento (`event_registration`), apresentacao de perfil, socio, desafios, etc. Fora da caixa: `sendContactMessage`, lembrete 2h, push de teste |
 
-**Deep links / convite:** "Convidar Amigos" compartilha o link de **teste interno** da Play
-(`https://play.google.com/apps/internaltest/...`) enquanto nao houver listagem publica.
+**Deep links / convite:** "Convidar Amigos" compartilha a landing https://controledebola.com/app e, no texto do convite, a ficha publica da Google Play (`https://play.google.com/store/apps/details?id=com.minhapelada.app` — Android) e a App Store (iPhone).
 App Links do dominio: [docs/DEEP-LINKS-APP-LINKS.md](docs/DEEP-LINKS-APP-LINKS.md). Site: repo `controledebolasite`. Na Play, `assetlinks.json` precisa do SHA da **App signing key** — `npm run sync:play-assetlinks` / `scripts/verify-assetlinks-live.ps1`.
 
 **Android / Play:** `compileSdk` e `targetSdk` = **36** (`android/variables.gradle`) — requisito Play a partir de 31/08/2026. AAB: `npm run build:android:aab`.

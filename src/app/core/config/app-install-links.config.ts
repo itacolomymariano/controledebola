@@ -1,6 +1,6 @@
-/** Teste interno Google Play (ate listagem publica). */
+/** Ficha publica na Google Play (Controle de Bola). */
 export const APP_INSTALL_ANDROID_URL =
-  'https://play.google.com/apps/internaltest/4700271103655863991';
+  'https://play.google.com/store/apps/details?id=com.minhapelada.app';
 
 /** Ficha publica na App Store (Controle de Bola). */
 export const APP_INSTALL_IOS_URL = 'https://apps.apple.com/app/id6801505260';

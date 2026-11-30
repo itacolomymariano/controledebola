@@ -12,4 +12,10 @@ export const SOCIAL_LINKS: SocialLink[] = [
     icon: 'logo-facebook',
     url: 'https://www.facebook.com/profile.php?id=100070129624382',
   },
+  {
+    id: 'instagram',
+    label: 'Instagram',
+    icon: 'logo-instagram',
+    url: 'https://www.instagram.com/controledebolaapp/',
+  },
 ];

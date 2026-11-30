@@ -2,6 +2,31 @@
 
 Documento vivo para acelerar intervencoes futuras. Complementa `AGENTS.md` e `docs/GUIA-CICLO-DE-VIDA-E-ARQUITETURA.md` — nao os substitui.
 
+**Ultima atualizacao:** 2026-11-30 (Play pública + Instagram)
+
+### 2026-11-30 — Play pública + Instagram
+
+- **App:** `APP_INSTALL_ANDROID_URL` = ficha pública `https://play.google.com/store/apps/details?id=com.minhapelada.app`. Instagram em `social-links.config.ts` (Sobre já lista `SOCIAL_LINKS` com ion-icon).
+- **Site:** alteração paralela em `controledebolasite` (stores, download, /app, guia, rodapé e /sobre).
+- **Convite:** imagem de “Convidar amigos” deixa de pedir e-mail de teste interno; aponta Google Play e App Store públicas.
+- **Site:** `005fac2` na `master` de `controledebolasite` (push feito; Cloudflare publica pelo workflow). O app já instalado só recebe o link e a imagem novos no próximo build.
+
+### 2026-11-29 — Play Producao: AAB 418 em analise + 3 acoes recomendadas
+
+- **Contexto:** Google liberou conta; versao **418** (`2026.11.25.0418`) promovida a **Producao**; app Console ainda mostra **Em analise** (web alinhado).
+- **Acoes recomendadas Play (nao bloqueio tipico):** edge-to-edge SDK 36; APIs barra em Capacitor/camera/Material; R8 sem `shrinkResources` + AGP 8.13 (nao 9).
+- **Decisao:** monitorar only — sem AAB novo nem codigo enquanto 418 em analise; repo local pode estar `versionCode` > 418.
+- **Runbook humano:** [`docs/PLAY-PRODUCTION-418-RUNBOOK.md`](PLAY-PRODUCTION-418-RUNBOOK.md) (monitor, smoke pos-go-live, rejeicao, roadmap Android).
+- **Pendente humano:** status Producao no Console; smoke loja apos aprovacao; captura `p23-home-portas` se Android 15+.
+- **Pendente eng (pos-go-live autorizado):** shrinkResources → bumps Capacitor → system-bars/edge-to-edge → AGP 9.
+
+### 2026-11-27 — Votacao/mural Atleta mais habilidoso + moderacao fase 1
+
+- **Cloud:** `skilled_athlete` em `07-mural.js` (cédula, rankings, confidence Top 10); `21-content-discipline.js` (`assertTextDiscipline`, `reportPhotoPost`, moderação conta nova em `PhotoPost`); hooks em `20-photo-posts.js`, `02b-contact-messages.js`.
+- **UI:** votação evento (`skillVoteScores`), highlights + Top 10 nos 3 murais, Sobre (crédito Ita), user-bar Home (ampliar/alterar foto), denúncia em `photo-gallery`.
+- **Docs:** `PHOTO-REACTIONS-SOCIAL-DESIGN.md`, `CONTENT-MODERATION-FASE1.md`.
+- **Deploy:** `npm run build:cloud` gerado; publicar `cloud/main.js` + REST `configureContentReportClassPermissions`.
+
 **Ultima atualizacao:** 2026-11-25 (i18n troca instantânea menu)
 
 ### 2026-11-25 — i18n: troca instantânea pelo menu (LocaleRefreshDirective)

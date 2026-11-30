@@ -19,9 +19,9 @@ Pacote / Bundle ID: `com.minhapelada.app`
 
 - `AndroidManifest.xml`: `intent-filter` com `android:autoVerify="true"` para os paths acima
 - `DeepLinkService`: trata cold start + `appUrlOpen` → `/tabs/peladas` ou `/login`
-- `AppInviteShareService`: compartilha o link de **teste interno** da Google Play
-  (`https://play.google.com/apps/internaltest/...`) ate a listagem publica. Landing do site
-  permanece em `https://controledebola.com/app` (fallback / marketing).
+- `AppInviteShareService`: compartilha a landing `https://controledebola.com/app` e inclui no
+  texto a ficha publica da Play (`https://play.google.com/store/apps/details?id=com.minhapelada.app`)
+  e a App Store. A landing do site permanece em `https://controledebola.com/app`.
 
 ## Site (`controledebolasite`)
 
