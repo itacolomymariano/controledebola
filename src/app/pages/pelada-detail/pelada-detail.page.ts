@@ -155,6 +155,7 @@ export class PeladaDetailPage implements OnDestroy {
     maxAthletesPerEvent: [0, [Validators.min(0)]],
     requireProfilePresentationOnFirstEvent: [false],
     allowTeamSplitAfterEventEnd: [false],
+    restricted: [false],
   });
 
   savingSettings = false;
@@ -350,6 +351,7 @@ export class PeladaDetailPage implements OnDestroy {
         maxAthletesPerEvent: Number(values.maxAthletesPerEvent ?? 0),
         requireProfilePresentationOnFirstEvent: !!values.requireProfilePresentationOnFirstEvent,
         allowTeamSplitAfterEventEnd: !!values.allowTeamSplitAfterEventEnd,
+        restricted: !!values.restricted,
       });
       this.refreshMuralShareContext();
       await this.showMessage('Configuracoes salvas.');
@@ -897,6 +899,7 @@ export class PeladaDetailPage implements OnDestroy {
       maxAthletesPerEvent: this.pelada.maxAthletesPerEvent ?? 0,
       requireProfilePresentationOnFirstEvent: !!this.pelada.requireProfilePresentationOnFirstEvent,
       allowTeamSplitAfterEventEnd: !!this.pelada.allowTeamSplitAfterEventEnd,
+      restricted: !!this.pelada.restricted,
     });
   }
 

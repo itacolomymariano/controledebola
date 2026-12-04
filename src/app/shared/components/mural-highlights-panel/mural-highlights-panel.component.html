@@ -82,6 +82,22 @@
           <ion-badge color="medium">{{ 'mural.playful.noData' | t }}</ion-badge>
         }
       </app-playful-card>
+      <app-playful-card tone="users" class="mural-playful-tile">
+        <div class="mural-playful-tile__head mural-card-header-row">
+          <ion-icon name="flash-outline" class="mural-playful-tile__icon" aria-hidden="true"></ion-icon>
+          <h4>{{ melhorHabilidosoTitle }}</h4>
+          <app-mural-share-button
+            [context]="shareContext"
+            [cardTitle]="melhorHabilidosoTitle"
+            ruleKey="mural.rule.habilidoso"
+          ></app-mural-share-button>
+        </div>
+        @if (eventMelhorHabilidoso; as entry) {
+          <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
+        } @else {
+          <ion-badge color="medium">{{ 'mural.playful.noData' | t }}</ion-badge>
+        }
+      </app-playful-card>
       @if (showPlayfulTeamTile) {
         <app-playful-card tone="times" class="mural-playful-tile">
           <div class="mural-playful-tile__head mural-card-header-row">
@@ -426,6 +442,81 @@
           <div class="highlight-block">
             <h3>{{ ageBandHeading(band, winnerForBand(highlights.melhorGoleiro, band)) }}</h3>
             @if (winnerForBand(highlights.melhorGoleiro, band); as entry) {
+              <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
+            } @else {
+              <ion-note>{{ 'mural.highlights.noDataAgeBand' | t }}</ion-note>
+            }
+          </div>
+        }
+      }
+    </ion-card-content>
+  </ion-card>
+
+  <ion-card>
+    <ion-card-header>
+      @if (scope === 'event') {
+        <app-mural-event-context [context]="shareContext"></app-mural-event-context>
+      }
+      <div class="mural-card-header-row">
+        <ion-card-title>{{ melhorHabilidosoTitle }}</ion-card-title>
+        <app-mural-share-button
+          [context]="shareContext"
+          [cardTitle]="melhorHabilidosoTitle"
+          ruleKey="mural.rule.habilidoso"
+        ></app-mural-share-button>
+      </div>
+      @if (filterCaption) {
+        <p class="mural-filter-line">{{ filterCaption }}</p>
+      }
+    </ion-card-header>
+    <ion-card-content>
+      @if (scope === 'app' && appBucketTab) {
+        @if (eventMelhorHabilidoso; as entry) {
+          <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
+        } @else {
+          <ion-note>{{ 'mural.playful.noData' | t }}</ion-note>
+        }
+      } @else if (scope === 'app') {
+        <div class="origin-columns">
+          <div class="origin-col">
+            <h3>{{ 'mural.tab.peladas' | t }}</h3>
+            @if (highlights.melhorHabilidosoPelada; as entry) {
+              <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
+            } @else {
+              <ion-note>{{ 'mural.playful.noData' | t }}</ion-note>
+            }
+          </div>
+          <div class="origin-col">
+            <h3>{{ 'mural.tab.confrontos' | t }}</h3>
+            @if (highlights.melhorHabilidosoConfronto; as entry) {
+              <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
+            } @else {
+              <ion-note>{{ 'mural.playful.noData' | t }}</ion-note>
+            }
+          </div>
+        </div>
+        <h3 class="highlight-section-title">{{ 'mural.highlights.byAgeGeneral' | t }}</h3>
+        @for (band of ageBands; track band) {
+          <div class="highlight-block">
+            <h3>{{ ageBandHeading(band, winnerForBand(highlights.melhorHabilidoso, band)) }}</h3>
+            @if (winnerForBand(highlights.melhorHabilidoso, band); as entry) {
+              <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
+            } @else {
+              <ion-note>{{ 'mural.highlights.noDataAgeBand' | t }}</ion-note>
+            }
+          </div>
+        }
+      } @else if (scope === 'event') {
+        @if (eventMelhorHabilidoso; as entry) {
+          <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
+        } @else {
+          <ion-note>{{ 'mural.highlights.noVotesSkilled' | t }}</ion-note>
+        }
+      } @else {
+        @for (band of ageBands; track band) {
+          <div class="highlight-block">
+            <h3>{{ ageBandHeading(band, winnerForBand(highlights.melhorHabilidoso, band)) }}</h3>
+            @if (winnerForBand(highlights.melhorHabilidoso, band); as entry) {
               <app-mural-showcase-entry [entry]="entry"></app-mural-showcase-entry>
             } @else {
               <ion-note>{{ 'mural.highlights.noDataAgeBand' | t }}</ion-note>

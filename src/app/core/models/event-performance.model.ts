@@ -2,6 +2,7 @@ import { ProfileRole } from './profile-role.model';
 
 export type MuralTargetRole =
   | 'athlete'
+  | 'skilled_athlete'
   | 'goalkeeper'
   | 'referee'
   | 'scout'
@@ -18,6 +19,7 @@ export type MuralTargetRole =
 
 export const MURAL_TARGET_ROLES: MuralTargetRole[] = [
   'athlete',
+  'skilled_athlete',
   'goalkeeper',
   'referee',
   'scout',
@@ -35,6 +37,7 @@ export const MURAL_TARGET_ROLES: MuralTargetRole[] = [
 
 export const MURAL_TARGET_ROLE_LABELS: Record<MuralTargetRole, string> = {
   athlete: 'Atleta',
+  skilled_athlete: 'Atleta mais habilidoso',
   goalkeeper: 'Goleiro',
   referee: 'Juiz',
   scout: 'Scout / Mesario',

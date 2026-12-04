@@ -3,6 +3,7 @@
 // Motor de votos e rankings
 const MURAL_TARGET_ROLES = [
   'athlete',
+  'skilled_athlete',
   'goalkeeper',
   'referee',
   'scout',
@@ -137,6 +138,89 @@ function filterVoteRowsToConfirmedTargets(voteRows, confirmedByEvent) {
   });
 }
 
+async function loadRestrictedUserIdSet() {
+  const rows = await new Parse.Query(Parse.User)
+    .equalTo('restricted', true)
+    .select(['objectId'])
+    .limit(2000)
+    .find({ useMasterKey: true });
+  return new Set(rows.map((row) => row.id).filter(Boolean));
+}
+
+async function loadRestrictedPeladaIdSet() {
+  const rows = await new Parse.Query('Pelada')
+    .equalTo('restricted', true)
+    .select(['objectId'])
+    .limit(1000)
+    .find({ useMasterKey: true });
+  return new Set(rows.map((row) => row.id).filter(Boolean));
+}
+
+/** Mural do app: pelada restrita, usuario restrito e evento cancelado ficam de fora. */
+async function loadAppMuralPrivacy(eventIds) {
+  const [restrictedUserIds, restrictedPeladaIds] = await Promise.all([
+    loadRestrictedUserIdSet(),
+    loadRestrictedPeladaIdSet(),
+  ]);
+  const excludedEventIds = new Set();
+  const unique = [...new Set((eventIds || []).map((id) => String(id || '')).filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 100) {
+    const chunk = unique.slice(i, i + 100);
+    const events = await new Parse.Query('Event')
+      .containedIn('objectId', chunk)
+      .select(['pelada', 'cancelledAt'])
+      .limit(chunk.length)
+      .find({ useMasterKey: true });
+    for (const event of events) {
+      if (event.get('cancelledAt')) {
+        excludedEventIds.add(event.id);
+        continue;
+      }
+      const pelada = event.get('pelada');
+      const peladaId = pelada && pelada.id ? String(pelada.id) : '';
+      if (peladaId && restrictedPeladaIds.has(peladaId)) {
+        excludedEventIds.add(event.id);
+      }
+    }
+  }
+  return { restrictedUserIds, restrictedPeladaIds, excludedEventIds };
+}
+
+async function filterAppMuralPerformances(rows) {
+  const eventIds = (rows || []).map((row) => muralPerformanceEventId(row));
+  const privacy = await loadAppMuralPrivacy(eventIds);
+  return (rows || []).filter((row) => {
+    const eventId = muralPerformanceEventId(row);
+    if (eventId && privacy.excludedEventIds.has(eventId)) return false;
+    const userId =
+      typeof getPerformanceParticipantId === 'function'
+        ? String(getPerformanceParticipantId(row) || '')
+        : '';
+    if (userId && privacy.restrictedUserIds.has(userId)) return false;
+    return true;
+  });
+}
+
+async function filterAppMuralVoteObjects(votes) {
+  const eventIds = [];
+  for (const vote of votes || []) {
+    if (String(vote.get('scope') || '') === 'event') {
+      eventIds.push(String(vote.get('scopeId') || ''));
+    }
+  }
+  const privacy = await loadAppMuralPrivacy(eventIds);
+  return (votes || []).filter((vote) => {
+    const target = vote.get('targetUser');
+    const targetId = String(vote.get('targetUserId') || (target && target.id) || '');
+    if (targetId && privacy.restrictedUserIds.has(targetId)) return false;
+    const scope = String(vote.get('scope') || '');
+    const scopeId = String(vote.get('scopeId') || '');
+    if (scope === 'pelada' && privacy.restrictedPeladaIds.has(scopeId)) return false;
+    if (scope === 'event' && privacy.excludedEventIds.has(scopeId)) return false;
+    return true;
+  });
+}
+
 function normalizeVoteRowTargetRole(voteRow, goalkeeperUserIds) {
   const role = voteRow.targetRole || 'athlete';
   if (role === 'athlete' && goalkeeperUserIds.has(voteRow.targetUserId)) {
@@ -199,7 +283,7 @@ function athleteAppConfidenceRankingScore(entry, distinctVoters) {
 function applyAppMuralRankingConfidence(rankings, voteRowsForScope, topN = 10) {
   const distinctByKey = distinctVoterCountByTargetKey(voteRowsForScope);
   const result = { ...rankings };
-  for (const role of ['athlete', 'goalkeeper']) {
+  for (const role of ['athlete', 'skilled_athlete', 'goalkeeper']) {
     const list = [...(rankings[role] || [])];
     list.sort((a, b) => {
       const keyA = `${a.userId}:${role}`;
@@ -305,12 +389,13 @@ async function loadMuralVoteRows(scope, scopeId, locationFilter) {
   if (scope === 'app') {
     if (locationFilter && locationFilter.active) {
       const eventIds = await loadMuralLocationEventIds(locationFilter);
-      return loadMuralVoteRowsForEventIds(eventIds);
+      return filterAppMuralVoteObjects(await loadMuralVoteRowsForEventIds(eventIds));
     }
     const query = new Parse.Query('MuralVote');
     query.include(['targetUser', 'voter']);
     query.limit(10000);
-    return query.find({ useMasterKey: true });
+    const votes = await query.find({ useMasterKey: true });
+    return filterAppMuralVoteObjects(votes);
   }
 
   if (scope === 'pelada' && scopeId) {
@@ -357,7 +442,7 @@ async function loadMuralPerformanceRows(scope, scopeId, locationFilter) {
     if (locationFilter && locationFilter.active) {
       query.matchesQuery('event', buildMuralLocationEventQuery(locationFilter));
     }
-    return query.limit(3000).find({ useMasterKey: true });
+    return filterAppMuralPerformances(await query.limit(3000).find({ useMasterKey: true }));
   }
 
   if (scope === 'pelada' && scopeId) {
@@ -1359,7 +1444,7 @@ async function enrichMuralRankingNames(scope, scopeId, result) {
 
 /** Idade (User) e posicao principal (AthleteProfile) em rankings de atleta/goleiro. */
 async function enrichMuralAthleteRankingMeta(result) {
-  const roles = ['athlete', 'goalkeeper'];
+  const roles = ['athlete', 'skilled_athlete', 'goalkeeper'];
   const userIds = new Set();
   for (const role of roles) {
     for (const entry of result[role] || []) {
@@ -2396,8 +2481,10 @@ async function loadHeldPeladaEventsForRanking(filter) {
   for (const event of typed.concat(untyped)) {
     if (!event || !event.id || byId.has(event.id)) continue;
     if (event.get('type') === 'team_match') continue;
+    if (event.get('cancelledAt')) continue;
     const pelada = event.get('pelada');
     if (!pelada || !pelada.id) continue;
+    if (pelada.get && pelada.get('restricted')) continue;
     const finished = event.get('isFinished') === true;
     if (!finished && !peladaRankEventEndPassed(event, now)) continue;
     byId.set(event.id, event);
@@ -2637,6 +2724,7 @@ async function buildAppPeladaRanking(locationFilter) {
   try {
     const events = await loadHeldPeladaEventsForRanking(locationFilter);
     if (!events.length) return empty;
+    const restrictedUserIds = await loadRestrictedUserIdSet();
 
     const eventById = new Map();
     const eventsByPelada = new Map();
@@ -2666,12 +2754,15 @@ async function buildAppPeladaRanking(locationFilter) {
         const query = new Parse.Query('MuralVote');
         query.equalTo('scope', 'event');
         query.containedIn('scopeId', chunk);
-        query.select(['scopeId', 'targetRole', 'voter']);
+        query.select(['scopeId', 'targetRole', 'voter', 'targetUser', 'targetUserId']);
         query.limit(10000);
         const rows = await query.find({ useMasterKey: true });
         for (const row of rows) {
           const eventId = String(row.get('scopeId') || '');
           if (!eventById.has(eventId)) continue;
+          const targetPtr = row.get('targetUser');
+          const targetId = String(row.get('targetUserId') || (targetPtr && targetPtr.id) || '');
+          if (targetId && restrictedUserIds.has(targetId)) continue;
           const stats = ensureStats(eventId);
           stats.voteCount += 1;
           const voterId = peladaRankPointerId(row.get('voter'));
@@ -2693,6 +2784,11 @@ async function buildAppPeladaRanking(locationFilter) {
         for (const row of rows) {
           const eventId = peladaRankPointerId(row.get('event'));
           if (!eventById.has(eventId)) continue;
+          const participantId =
+            typeof getPerformanceParticipantId === 'function'
+              ? String(getPerformanceParticipantId(row) || '')
+              : '';
+          if (participantId && restrictedUserIds.has(participantId)) continue;
           const stats = ensureStats(eventId);
           if (performanceHasRecordedGoals(row)) stats.goals = true;
           if (performanceHasGoalkeeperFill(row)) stats.goalkeeperStats = true;
@@ -2722,13 +2818,13 @@ async function buildAppPeladaRanking(locationFilter) {
               ? !!computeRegistrationEffectiveConfirmation(row, fee)
               : row.get('isEffectivelyConfirmed') === true;
           if (!confirmed) continue;
-          const stats = ensureStats(eventId);
-          const profile = peladaRankProfileRole(row.get('role') || 'athlete');
-          if (profile) stats.profiles.add(profile);
           const userId = String(
             row.get('participantUserId') || peladaRankPointerId(row.get('user')) || ''
           );
-          if (!userId) continue;
+          if (!userId || restrictedUserIds.has(userId)) continue;
+          const stats = ensureStats(eventId);
+          const profile = peladaRankProfileRole(row.get('role') || 'athlete');
+          if (profile) stats.profiles.add(profile);
           stats.participantIds.add(userId);
           participantIds.add(userId);
         }
@@ -3869,7 +3965,21 @@ async function createEventMuralVoteForTarget(user, event, eventId, period, entry
   }
 
   let effectiveTargetRole = targetRole;
-  if (registrationRole === 'goalkeeper' || isGoalkeeperPosition(position)) {
+  if (targetRole === 'skilled_athlete') {
+    if (registrationRole !== 'athlete') {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        'Votacao de habilidade e apenas para atletas de linha.'
+      );
+    }
+    if (isGoalkeeperPosition(position)) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        'Goleiros nao participam da votacao de habilidade.'
+      );
+    }
+    effectiveTargetRole = 'skilled_athlete';
+  } else if (registrationRole === 'goalkeeper' || isGoalkeeperPosition(position)) {
     effectiveTargetRole = 'goalkeeper';
   } else if (registrationRole === 'athlete') {
     effectiveTargetRole = 'athlete';
@@ -3879,7 +3989,11 @@ async function createEventMuralVoteForTarget(user, event, eventId, period, entry
     effectiveTargetRole = registrationRole;
   }
 
-  if (effectiveTargetRole !== targetRole && registrationRole !== 'athlete') {
+  if (
+    effectiveTargetRole !== targetRole &&
+    registrationRole !== 'athlete' &&
+    targetRole !== 'skilled_athlete'
+  ) {
     throw new Parse.Error(
       Parse.Error.VALIDATION_ERROR,
       'O papel da votacao nao corresponde ao perfil do participante.'
@@ -5170,7 +5284,7 @@ async function loadExploreAthleteProfileRows(locationFilter) {
 
   for (const profile of profiles) {
     let user = profile.get('user');
-    if (!user || !user.id) continue;
+    if (!user || !user.id || user.get('restricted')) continue;
 
     if (!user.get('apelido') && !user.get('name') && !user.get('address')) {
       try {
@@ -5179,6 +5293,8 @@ async function loadExploreAthleteProfileRows(locationFilter) {
         continue;
       }
     }
+
+    if (user.get('restricted')) continue;
 
     if (!userMatchesMuralLocationFilter(user, locationFilter)) continue;
 

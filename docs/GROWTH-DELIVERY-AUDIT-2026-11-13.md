@@ -22,7 +22,7 @@ Referência: [USER-ACQUISITION-GROWTH.md](USER-ACQUISITION-GROWTH.md) · baselin
 | Item | Dono | Status |
 |------|------|--------|
 | Play vitals + screenshots + keywords | Nicole | Pendente |
-| Teste interno → listagem pública Play | Nicole | Pendente |
+| Teste interno → listagem pública Play | Nicole | **Público** em 30/11/2026 (busca “Controle de Bola” na Play) |
 | KPI semanais na planilha | Coordenador | [GROWTH-KPI-WEEKLY.md](GROWTH-KPI-WEEKLY.md) |
 | Publicar `cloud/main.js` após `signupSource` + stats | DevOps | **Necessário** pós-merge |
 

@@ -41,6 +41,7 @@ export class EventRegisterPage implements OnDestroy {
   eventId = '';
   roles: { value: ProfileRole; label: string }[] = [];
   private localeSub?: Subscription;
+  private rolesTakenInEvent: ProfileRole[] = [];
   selectedRole: ProfileRole | null = null;
   athleteProfile: AthleteProfile | null = null;
   showAthleteForm = false;
@@ -53,6 +54,7 @@ export class EventRegisterPage implements OnDestroy {
   registrationsClosedMessage = '';
   athleteRegistrationFull = false;
   athleteRegistrationFullMessage = '';
+  noRemainingRole = false;
   checkingEligibility = true;
 
   form = this.fb.group({
@@ -200,7 +202,12 @@ export class EventRegisterPage implements OnDestroy {
   }
 
   get canSubmit(): boolean {
-    return !this.checkingEligibility && !this.scheduleConflict && !this.registrationsClosedMessage;
+    return (
+      !this.checkingEligibility &&
+      !this.scheduleConflict &&
+      !this.registrationsClosedMessage &&
+      !this.noRemainingRole
+    );
   }
 
   get isTeamMatch(): boolean {
@@ -270,7 +277,7 @@ export class EventRegisterPage implements OnDestroy {
   }
 
   private filterAvailableRoles(roles: ProfileRole[]): ProfileRole[] {
-    let filtered = roles;
+    let filtered = roles.filter((role) => !this.rolesTakenInEvent.includes(role));
     if (this.isTeamMatch) {
       filtered = filtered.filter((role) => role !== 'athlete');
     }
@@ -278,14 +285,26 @@ export class EventRegisterPage implements OnDestroy {
     return filtered.filter((role) => role !== 'athlete');
   }
 
+  private async loadRolesTakenInEvent(): Promise<void> {
+    const mine = await this.registrationService.listMineForEvent(this.eventId);
+    this.rolesTakenInEvent = mine.map((item) => item.role);
+  }
+
   private async loadRegisteredProfiles(): Promise<void> {
+    await this.loadRolesTakenInEvent();
     const registered = await this.userParticipationProfileService.listRegisteredEventProfiles();
     this.registeredProfileCount = registered.length;
+    this.noRemainingRole = false;
 
     if (!registered.length) {
       this.roles = this.buildRoleOptions(
         EVENT_REGISTRATION_ROLES.filter((value) => value !== 'referee')
       );
+      if (!this.roles.length) {
+        this.noRemainingRole = true;
+        this.form.patchValue({ role: '' });
+        return;
+      }
       const primary = this.auth.getPrimaryRole();
       const suggested =
         primary && this.roles.some((item) => item.value === primary)
@@ -301,7 +320,17 @@ export class EventRegisterPage implements OnDestroy {
 
     const registeredRoles = registered.map((item) => item.role);
     this.roles = this.buildRoleOptions(registeredRoles);
-    if (!this.roles.length) return;
+    if (!this.roles.length) {
+      this.showAllRoleOptions = true;
+      this.roles = this.buildRoleOptions(
+        EVENT_REGISTRATION_ROLES.filter((value) => value !== 'referee')
+      );
+    }
+    if (!this.roles.length) {
+      this.noRemainingRole = true;
+      this.form.patchValue({ role: '' });
+      return;
+    }
 
     const primary = this.auth.getPrimaryRole();
     const suggested =

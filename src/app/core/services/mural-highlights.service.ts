@@ -140,6 +140,9 @@ export class MuralHighlightsService {
       melhorGoleiro: emptyBands(),
       melhorGoleiroPelada: null,
       melhorGoleiroConfronto: null,
+      melhorHabilidoso: emptyBands(),
+      melhorHabilidosoPelada: null,
+      melhorHabilidosoConfronto: null,
       timeMaisAmado: null,
       promessa: null,
       master: null,
@@ -211,6 +214,11 @@ export class MuralHighlightsService {
     const goleadorMergedDisplayGoals = this.aggregateGoleadorGoalsDisplayMerged(performances);
 
     const goleiroVoteScores = this.buildVoteScoreMap(voteAggregates, 'goalkeeper', rankings);
+    const habilidosoVoteScores = this.buildVoteScoreMap(
+      voteAggregates,
+      'skilled_athlete',
+      rankings
+    );
 
     const refereeScores = new Map<string, number>();
     for (const entry of rankings.referee ?? []) {
@@ -236,6 +244,7 @@ export class MuralHighlightsService {
         ...craqueScores.keys(),
         ...bucketGoals.keys(),
         ...goleiroVoteScores.keys(),
+        ...habilidosoVoteScores.keys(),
         ...refereeScores.keys(),
       ]);
       const craqueWinner = this.pickTopWithRankingFallback(
@@ -247,6 +256,11 @@ export class MuralHighlightsService {
         goleiroVoteScores,
         profiles,
         rankings.goalkeeper ?? []
+      );
+      const melhorHabilidosoWinner = this.pickTopWithRankingFallback(
+        habilidosoVoteScores,
+        profiles,
+        rankings.skilled_athlete ?? []
       );
       const goleadorWinners = this.enrichShowcaseEntriesFromRankings(
         this.pickAllTiedWithLabel(bucketGoals, profiles, 'Gols', bucketDisplayGoals),
@@ -284,6 +298,9 @@ export class MuralHighlightsService {
         melhorGoleiro: { sub30: melhorGk, sub60: null, plus60: null },
         melhorGoleiroPelada: null,
         melhorGoleiroConfronto: null,
+        melhorHabilidoso: { sub30: melhorHabilidosoWinner, sub60: null, plus60: null },
+        melhorHabilidosoPelada: null,
+        melhorHabilidosoConfronto: null,
         timeMaisAmado,
         timeAmadorMaisAmado,
         atletaMaisAlto: heightExtremes.tallest,
@@ -304,6 +321,7 @@ export class MuralHighlightsService {
         ...goleadorGoals.keys(),
         ...craqueScores.keys(),
         ...goleiroVoteScores.keys(),
+        ...habilidosoVoteScores.keys(),
         ...refereeScores.keys(),
       ]);
     }
@@ -346,6 +364,25 @@ export class MuralHighlightsService {
             this.pickBestByBand(goleiroVoteScores, profiles, (score) => score > 0, 'Pontos'),
             this.pickGoalkeeperByScore(goleiroVoteScores, profiles, rankings.goalkeeper ?? [])
           );
+    const melhorHabilidoso =
+      scope === 'event'
+        ? ({
+            sub30: this.pickTopWithRankingFallback(
+              habilidosoVoteScores,
+              profiles,
+              rankings.skilled_athlete ?? []
+            ),
+            sub60: null,
+            plus60: null,
+          } as MuralAgeBandWinners)
+        : this.applyAgeBandFallback(
+            this.pickBestByBand(habilidosoVoteScores, profiles, (score) => score > 0),
+            this.pickTopWithRankingFallback(
+              habilidosoVoteScores,
+              profiles,
+              rankings.skilled_athlete ?? []
+            )
+          );
 
     const athleteProfiles = this.collectAthleteProfiles(profiles, participants);
     const promessa = this.pickExtremeAge(athleteProfiles, 'min');
@@ -366,6 +403,8 @@ export class MuralHighlightsService {
     let goleadorConfronto: MuralShowcaseEntry[] = [];
     let melhorGoleiroPelada: MuralShowcaseEntry | null = null;
     let melhorGoleiroConfronto: MuralShowcaseEntry | null = null;
+    let melhorHabilidosoPelada: MuralShowcaseEntry | null = null;
+    let melhorHabilidosoConfronto: MuralShowcaseEntry | null = null;
 
     if (scope === 'app') {
       goleadorPelada = this.pickAllTiedWithLabel(goleadorPeladaGoals, profiles, 'Gols');
@@ -383,6 +422,10 @@ export class MuralHighlightsService {
           profiles,
           'Pontos'
         );
+        melhorHabilidosoPelada = this.pickTop(
+          this.buildVoteScoreMap(peladaVotes, 'skilled_athlete', rankings),
+          profiles
+        );
       }
       if (matchVotes) {
         const craqueMatchScores = this.buildVoteScoreMap(matchVotes, 'athlete', rankings);
@@ -394,6 +437,10 @@ export class MuralHighlightsService {
           this.buildVoteScoreMap(matchVotes, 'goalkeeper', rankings),
           profiles,
           'Pontos'
+        );
+        melhorHabilidosoConfronto = this.pickTop(
+          this.buildVoteScoreMap(matchVotes, 'skilled_athlete', rankings),
+          profiles
         );
       }
     }
@@ -438,6 +485,9 @@ export class MuralHighlightsService {
         melhorGoleiro,
         melhorGoleiroPelada,
         melhorGoleiroConfronto,
+        melhorHabilidoso,
+        melhorHabilidosoPelada,
+        melhorHabilidosoConfronto,
         timeMaisAmado,
         timeAmadorMaisAmado,
         atletaMaisAlto,
@@ -960,6 +1010,11 @@ export class MuralHighlightsService {
       ...collectIds(highlights.melhorGoleiro.plus60),
       ...collectIds(highlights.melhorGoleiroPelada),
       ...collectIds(highlights.melhorGoleiroConfronto),
+      ...collectIds(highlights.melhorHabilidoso.sub30),
+      ...collectIds(highlights.melhorHabilidoso.sub60),
+      ...collectIds(highlights.melhorHabilidoso.plus60),
+      ...collectIds(highlights.melhorHabilidosoPelada),
+      ...collectIds(highlights.melhorHabilidosoConfronto),
       ...collectIds(highlights.promessa),
       ...collectIds(highlights.master),
       ...collectIds(highlights.melhorJuiz),
@@ -1027,6 +1082,13 @@ export class MuralHighlightsService {
       },
       melhorGoleiroPelada: patch(highlights.melhorGoleiroPelada ?? null),
       melhorGoleiroConfronto: patch(highlights.melhorGoleiroConfronto ?? null),
+      melhorHabilidoso: {
+        sub30: patch(highlights.melhorHabilidoso.sub30),
+        sub60: patch(highlights.melhorHabilidoso.sub60),
+        plus60: patch(highlights.melhorHabilidoso.plus60),
+      },
+      melhorHabilidosoPelada: patch(highlights.melhorHabilidosoPelada ?? null),
+      melhorHabilidosoConfronto: patch(highlights.melhorHabilidosoConfronto ?? null),
       promessa: patch(highlights.promessa),
       master: patch(highlights.master),
       melhorJuiz: patch(highlights.melhorJuiz),

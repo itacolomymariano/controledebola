@@ -123,6 +123,15 @@ export class MuralAppFeedComponent {
 
   athleteEntries(): MuralRankingEntry[] {
     const entries = this.bucket?.rankings?.athlete ?? [];
+    return this.sortAthleteRankingEntries(entries);
+  }
+
+  skilledAthleteEntries(): MuralRankingEntry[] {
+    const entries = this.bucket?.rankings?.skilled_athlete ?? [];
+    return this.sortAthleteRankingEntries(entries);
+  }
+
+  private sortAthleteRankingEntries(entries: MuralRankingEntry[]): MuralRankingEntry[] {
     return [...entries].sort((a, b) => {
       const noteDiff = athleteRankingDisplayNote(b) - athleteRankingDisplayNote(a);
       if (noteDiff !== 0) return noteDiff;

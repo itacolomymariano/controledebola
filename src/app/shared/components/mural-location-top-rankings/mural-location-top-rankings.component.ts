@@ -25,6 +25,7 @@ type TopRankingsLevel = 'states' | 'stateDetail' | 'cities' | 'cityDetail' | 'ne
 
 const ROLE_I18N_KEYS: Record<MuralTargetRole, string> = {
   athlete: 'profileRole.athlete',
+  skilled_athlete: 'profileRole.skilled_athlete',
   goalkeeper: 'profileRole.goalkeeper',
   referee: 'profileRole.referee',
   scout: 'profileRole.scout',

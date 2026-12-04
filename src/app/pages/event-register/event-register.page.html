@@ -32,6 +32,17 @@
     </ion-card>
   }
 
+  @if (!checkingEligibility && noRemainingRole) {
+    <ion-card color="medium">
+      <ion-card-header>
+        <ion-card-title>{{ 'eventRegister.allRolesTakenTitle' | t }}</ion-card-title>
+      </ion-card-header>
+      <ion-card-content>
+        <p>{{ 'eventRegister.allRolesTakenMessage' | t }}</p>
+      </ion-card-content>
+    </ion-card>
+  }
+
   @if (!checkingEligibility && registrationsClosedMessage) {
     <ion-card color="warning">
       <ion-card-header>

@@ -113,9 +113,12 @@ export class EventService {
       pastQuery.descending('endTime');
       pastQuery.limit(50);
       const results = await pastQuery.find();
-      pastParticipated = results
-        .map((obj) => this.toPeladaEvent(obj))
-        .filter((event) => !upcomingIds.has(event.objectId));
+      pastParticipated = await this.filterDiscoverableEvents(
+        results
+          .map((obj) => this.toPeladaEvent(obj))
+          .filter((event) => !upcomingIds.has(event.objectId)),
+        false
+      );
     }
 
     return this.sortEvents([...upcoming, ...pastParticipated], sortContext);
@@ -165,7 +168,10 @@ export class EventService {
       }
     }
 
-    return this.sortEventsByProximity(events, userAddress).slice(0, 50);
+    return this.sortEventsByProximity(
+      await this.filterDiscoverableEvents(events, true),
+      userAddress
+    ).slice(0, 50);
   }
 
   private constrainEventSearch(
@@ -466,6 +472,71 @@ export class EventService {
     }
     this.notifyEventsChanged();
     return { event: created, push };
+  }
+
+  async createSeries(
+    payload: CreateEventPayload & {
+      slots: Array<{
+        startTime: Date;
+        endTime: Date;
+        registrationOpensAt: Date;
+        registrationClosesAt: Date;
+      }>;
+    }
+  ): Promise<{ count: number; eventIds: string[] }> {
+    const result = (await Parse.Cloud.run('createPeladaEventSeries', {
+      peladaId: payload.peladaId,
+      name: payload.name.trim(),
+      type: payload.type,
+      address: normalizeAddress(payload.address),
+      locationComplement: payload.locationComplement?.trim() || '',
+      participationFee: Math.max(0, payload.participationFee ?? 0),
+      pixKey1: payload.pixKey1?.trim() || '',
+      pixKey2: payload.pixKey2?.trim() || '',
+      pixKey3: payload.pixKey3?.trim() || '',
+      gateTicketControlEnabled: !!payload.gateTicketControlEnabled,
+      useArrivalOrderForTeams: !!payload.useArrivalOrderForTeams,
+      slots: payload.slots.map((slot) => ({
+        startTime: slot.startTime.toISOString(),
+        endTime: slot.endTime.toISOString(),
+        registrationOpensAt: slot.registrationOpensAt.toISOString(),
+        registrationClosesAt: slot.registrationClosesAt.toISOString(),
+      })),
+    })) as { count?: number; eventIds?: string[] };
+    this.notifyEventsChanged();
+    return {
+      count: Number(result?.count || 0),
+      eventIds: Array.isArray(result?.eventIds) ? result.eventIds : [],
+    };
+  }
+
+  async cancelPeladaEvent(eventId: string, reason: string): Promise<void> {
+    await Parse.Cloud.run('cancelPeladaEvent', { eventId, reason: reason.trim() });
+    this.notifyEventsChanged();
+  }
+
+  async reschedulePeladaEvent(eventId: string, startTime: Date, reason: string): Promise<void> {
+    await Parse.Cloud.run('reschedulePeladaEvent', {
+      eventId,
+      startTime: startTime.toISOString(),
+      reason: reason.trim(),
+    });
+    this.notifyEventsChanged();
+  }
+
+  async deleteFutureRecurringPeladaEvents(eventId: string): Promise<{
+    deletedIds: string[];
+    blocked: Array<{ eventId: string; name: string; reason: string }>;
+  }> {
+    const result = (await Parse.Cloud.run('deleteFutureRecurringPeladaEvents', { eventId })) as {
+      deletedIds?: string[];
+      blocked?: Array<{ eventId: string; name: string; reason: string }>;
+    };
+    this.notifyEventsChanged();
+    return {
+      deletedIds: Array.isArray(result?.deletedIds) ? result.deletedIds : [],
+      blocked: Array.isArray(result?.blocked) ? result.blocked : [],
+    };
   }
 
   async createTeamMatch(payload: CreateTeamMatchPayload): Promise<{
@@ -936,7 +1007,49 @@ export class EventService {
     query.ascending('startTime');
     query.limit(100);
     const results = await query.find();
-    return results.map((obj) => this.toPeladaEvent(obj));
+    return this.filterDiscoverableEvents(
+      results.map((obj) => this.toPeladaEvent(obj)),
+      options.upcomingOnly && !options.peladaId
+    );
+  }
+
+  private async peladaIdsVisibleWhenRestricted(user: Parse.User | null): Promise<Set<string>> {
+    const ids = new Set<string>();
+    if (!user) return ids;
+    const query = new Parse.Query('PeladaMembership');
+    query.equalTo('user', user);
+    query.equalTo('status', 'active');
+    query.select('pelada');
+    query.limit(500);
+    const rows = await query.find();
+    for (const row of rows) {
+      const pelada = row.get('pelada') as Parse.Object | undefined;
+      if (pelada?.id) ids.add(pelada.id);
+    }
+    return ids;
+  }
+
+  private async filterDiscoverableEvents(
+    events: PeladaEvent[],
+    hideCancelled: boolean
+  ): Promise<PeladaEvent[]> {
+    if (!events.length) return events;
+    const user = Parse.User.current();
+    const needsMembership = events.some((event) => event.peladaRestricted);
+    const allowed = needsMembership ? await this.peladaIdsVisibleWhenRestricted(user ?? null) : new Set<string>();
+    const now = Date.now();
+    return events.filter((event) => {
+      if (
+        hideCancelled &&
+        (event.cancelledAt || (event.isFinished && event.startTime.getTime() > now))
+      ) {
+        return false;
+      }
+      if (!event.peladaRestricted) return true;
+      if (!user) return false;
+      if (event.adminId === user.id || event.peladaAdminId === user.id) return true;
+      return !!event.peladaId && allowed.has(event.peladaId);
+    });
   }
 
   private sortEvents(events: PeladaEvent[], sortContext?: Partial<SortContext>): PeladaEvent[] {
@@ -1122,6 +1235,10 @@ export class EventService {
       gateTicketControlEnabled: !!obj.get('gateTicketControlEnabled'),
       maxAthletesPerEvent: Number(obj.get('maxAthletesPerEvent') ?? 0) || undefined,
       allowTeamSplitAfterEventEnd: pelada ? !!pelada.get('allowTeamSplitAfterEventEnd') : undefined,
+      peladaRestricted: pelada ? !!pelada.get('restricted') : undefined,
+      peladaAdminId: (pelada?.get('admin') as Parse.User | undefined)?.id,
+      cancelledAt: (obj.get('cancelledAt') as Date | undefined) || undefined,
+      recurrenceGroupId: (obj.get('recurrenceGroupId') as string | undefined) || undefined,
     };
   }
 

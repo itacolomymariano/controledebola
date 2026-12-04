@@ -1,6 +1,6 @@
 /**
  * Cloud Code — gerado por npm run build:cloud
- * Gerado em: 2026-11-25T10:50:33.858Z
+ * Gerado em: 2026-12-03T11:02:05.973Z
  * Copie o conteudo deste arquivo no Back4App (Server Settings > Cloud Code).
  * Fontes modulares em cloud/source/
  * NAO edite este arquivo direto — edite cloud/source/ e rode npm run build:cloud
@@ -1080,6 +1080,12 @@ Parse.Cloud.define('updateUserAccount', async (request) => {
     user.set('showEmailInProfile', false);
   }
 
+  if (request.params.restricted === true) {
+    user.set('restricted', true);
+  } else if (request.params.restricted === false) {
+    user.set('restricted', false);
+  }
+
   await user.save(null, { useMasterKey: true });
   await propagateUserDisplayFields(user);
 
@@ -1446,6 +1452,14 @@ Parse.Cloud.define('sendContactMessage', async (request) => {
       Parse.Error.VALIDATION_ERROR,
       `Descreva a mensagem (10 a ${CONTACT_BODY_MAX} caracteres).`
     );
+  }
+
+  if (typeof assertTextDiscipline === 'function') {
+    assertTextDiscipline(title, 'contact_title');
+    assertTextDiscipline(body, 'contact_body');
+  } else if (typeof assertCommentDiscipline === 'function') {
+    assertCommentDiscipline(title);
+    assertCommentDiscipline(body);
   }
 
   const attachmentUrl = String(request.params.attachmentUrl || '').trim();
@@ -3423,6 +3437,8 @@ Parse.Cloud.beforeSave(Parse.User, async (request) => {
       'signupSource',
       'signupUtmMedium',
       'signupUtmCampaign',
+      'restricted',
+      'platformModerator',
     ];
     for (const key of locked) {
       if (key === 'cpf' && request.object.isNew()) {
@@ -5565,6 +5581,7 @@ Parse.Cloud.job('backfillEventMuralVoteSnapshotsJob', async (request) => {
 // Motor de votos e rankings
 const MURAL_TARGET_ROLES = [
   'athlete',
+  'skilled_athlete',
   'goalkeeper',
   'referee',
   'scout',
@@ -5699,6 +5716,89 @@ function filterVoteRowsToConfirmedTargets(voteRows, confirmedByEvent) {
   });
 }
 
+async function loadRestrictedUserIdSet() {
+  const rows = await new Parse.Query(Parse.User)
+    .equalTo('restricted', true)
+    .select(['objectId'])
+    .limit(2000)
+    .find({ useMasterKey: true });
+  return new Set(rows.map((row) => row.id).filter(Boolean));
+}
+
+async function loadRestrictedPeladaIdSet() {
+  const rows = await new Parse.Query('Pelada')
+    .equalTo('restricted', true)
+    .select(['objectId'])
+    .limit(1000)
+    .find({ useMasterKey: true });
+  return new Set(rows.map((row) => row.id).filter(Boolean));
+}
+
+/** Mural do app: pelada restrita, usuario restrito e evento cancelado ficam de fora. */
+async function loadAppMuralPrivacy(eventIds) {
+  const [restrictedUserIds, restrictedPeladaIds] = await Promise.all([
+    loadRestrictedUserIdSet(),
+    loadRestrictedPeladaIdSet(),
+  ]);
+  const excludedEventIds = new Set();
+  const unique = [...new Set((eventIds || []).map((id) => String(id || '')).filter(Boolean))];
+  for (let i = 0; i < unique.length; i += 100) {
+    const chunk = unique.slice(i, i + 100);
+    const events = await new Parse.Query('Event')
+      .containedIn('objectId', chunk)
+      .select(['pelada', 'cancelledAt'])
+      .limit(chunk.length)
+      .find({ useMasterKey: true });
+    for (const event of events) {
+      if (event.get('cancelledAt')) {
+        excludedEventIds.add(event.id);
+        continue;
+      }
+      const pelada = event.get('pelada');
+      const peladaId = pelada && pelada.id ? String(pelada.id) : '';
+      if (peladaId && restrictedPeladaIds.has(peladaId)) {
+        excludedEventIds.add(event.id);
+      }
+    }
+  }
+  return { restrictedUserIds, restrictedPeladaIds, excludedEventIds };
+}
+
+async function filterAppMuralPerformances(rows) {
+  const eventIds = (rows || []).map((row) => muralPerformanceEventId(row));
+  const privacy = await loadAppMuralPrivacy(eventIds);
+  return (rows || []).filter((row) => {
+    const eventId = muralPerformanceEventId(row);
+    if (eventId && privacy.excludedEventIds.has(eventId)) return false;
+    const userId =
+      typeof getPerformanceParticipantId === 'function'
+        ? String(getPerformanceParticipantId(row) || '')
+        : '';
+    if (userId && privacy.restrictedUserIds.has(userId)) return false;
+    return true;
+  });
+}
+
+async function filterAppMuralVoteObjects(votes) {
+  const eventIds = [];
+  for (const vote of votes || []) {
+    if (String(vote.get('scope') || '') === 'event') {
+      eventIds.push(String(vote.get('scopeId') || ''));
+    }
+  }
+  const privacy = await loadAppMuralPrivacy(eventIds);
+  return (votes || []).filter((vote) => {
+    const target = vote.get('targetUser');
+    const targetId = String(vote.get('targetUserId') || (target && target.id) || '');
+    if (targetId && privacy.restrictedUserIds.has(targetId)) return false;
+    const scope = String(vote.get('scope') || '');
+    const scopeId = String(vote.get('scopeId') || '');
+    if (scope === 'pelada' && privacy.restrictedPeladaIds.has(scopeId)) return false;
+    if (scope === 'event' && privacy.excludedEventIds.has(scopeId)) return false;
+    return true;
+  });
+}
+
 function normalizeVoteRowTargetRole(voteRow, goalkeeperUserIds) {
   const role = voteRow.targetRole || 'athlete';
   if (role === 'athlete' && goalkeeperUserIds.has(voteRow.targetUserId)) {
@@ -5761,7 +5861,7 @@ function athleteAppConfidenceRankingScore(entry, distinctVoters) {
 function applyAppMuralRankingConfidence(rankings, voteRowsForScope, topN = 10) {
   const distinctByKey = distinctVoterCountByTargetKey(voteRowsForScope);
   const result = { ...rankings };
-  for (const role of ['athlete', 'goalkeeper']) {
+  for (const role of ['athlete', 'skilled_athlete', 'goalkeeper']) {
     const list = [...(rankings[role] || [])];
     list.sort((a, b) => {
       const keyA = `${a.userId}:${role}`;
@@ -5867,12 +5967,13 @@ async function loadMuralVoteRows(scope, scopeId, locationFilter) {
   if (scope === 'app') {
     if (locationFilter && locationFilter.active) {
       const eventIds = await loadMuralLocationEventIds(locationFilter);
-      return loadMuralVoteRowsForEventIds(eventIds);
+      return filterAppMuralVoteObjects(await loadMuralVoteRowsForEventIds(eventIds));
     }
     const query = new Parse.Query('MuralVote');
     query.include(['targetUser', 'voter']);
     query.limit(10000);
-    return query.find({ useMasterKey: true });
+    const votes = await query.find({ useMasterKey: true });
+    return filterAppMuralVoteObjects(votes);
   }
 
   if (scope === 'pelada' && scopeId) {
@@ -5919,7 +6020,7 @@ async function loadMuralPerformanceRows(scope, scopeId, locationFilter) {
     if (locationFilter && locationFilter.active) {
       query.matchesQuery('event', buildMuralLocationEventQuery(locationFilter));
     }
-    return query.limit(3000).find({ useMasterKey: true });
+    return filterAppMuralPerformances(await query.limit(3000).find({ useMasterKey: true }));
   }
 
   if (scope === 'pelada' && scopeId) {
@@ -6921,7 +7022,7 @@ async function enrichMuralRankingNames(scope, scopeId, result) {
 
 /** Idade (User) e posicao principal (AthleteProfile) em rankings de atleta/goleiro. */
 async function enrichMuralAthleteRankingMeta(result) {
-  const roles = ['athlete', 'goalkeeper'];
+  const roles = ['athlete', 'skilled_athlete', 'goalkeeper'];
   const userIds = new Set();
   for (const role of roles) {
     for (const entry of result[role] || []) {
@@ -7958,8 +8059,10 @@ async function loadHeldPeladaEventsForRanking(filter) {
   for (const event of typed.concat(untyped)) {
     if (!event || !event.id || byId.has(event.id)) continue;
     if (event.get('type') === 'team_match') continue;
+    if (event.get('cancelledAt')) continue;
     const pelada = event.get('pelada');
     if (!pelada || !pelada.id) continue;
+    if (pelada.get && pelada.get('restricted')) continue;
     const finished = event.get('isFinished') === true;
     if (!finished && !peladaRankEventEndPassed(event, now)) continue;
     byId.set(event.id, event);
@@ -8199,6 +8302,7 @@ async function buildAppPeladaRanking(locationFilter) {
   try {
     const events = await loadHeldPeladaEventsForRanking(locationFilter);
     if (!events.length) return empty;
+    const restrictedUserIds = await loadRestrictedUserIdSet();
 
     const eventById = new Map();
     const eventsByPelada = new Map();
@@ -8228,12 +8332,15 @@ async function buildAppPeladaRanking(locationFilter) {
         const query = new Parse.Query('MuralVote');
         query.equalTo('scope', 'event');
         query.containedIn('scopeId', chunk);
-        query.select(['scopeId', 'targetRole', 'voter']);
+        query.select(['scopeId', 'targetRole', 'voter', 'targetUser', 'targetUserId']);
         query.limit(10000);
         const rows = await query.find({ useMasterKey: true });
         for (const row of rows) {
           const eventId = String(row.get('scopeId') || '');
           if (!eventById.has(eventId)) continue;
+          const targetPtr = row.get('targetUser');
+          const targetId = String(row.get('targetUserId') || (targetPtr && targetPtr.id) || '');
+          if (targetId && restrictedUserIds.has(targetId)) continue;
           const stats = ensureStats(eventId);
           stats.voteCount += 1;
           const voterId = peladaRankPointerId(row.get('voter'));
@@ -8255,6 +8362,11 @@ async function buildAppPeladaRanking(locationFilter) {
         for (const row of rows) {
           const eventId = peladaRankPointerId(row.get('event'));
           if (!eventById.has(eventId)) continue;
+          const participantId =
+            typeof getPerformanceParticipantId === 'function'
+              ? String(getPerformanceParticipantId(row) || '')
+              : '';
+          if (participantId && restrictedUserIds.has(participantId)) continue;
           const stats = ensureStats(eventId);
           if (performanceHasRecordedGoals(row)) stats.goals = true;
           if (performanceHasGoalkeeperFill(row)) stats.goalkeeperStats = true;
@@ -8284,13 +8396,13 @@ async function buildAppPeladaRanking(locationFilter) {
               ? !!computeRegistrationEffectiveConfirmation(row, fee)
               : row.get('isEffectivelyConfirmed') === true;
           if (!confirmed) continue;
-          const stats = ensureStats(eventId);
-          const profile = peladaRankProfileRole(row.get('role') || 'athlete');
-          if (profile) stats.profiles.add(profile);
           const userId = String(
             row.get('participantUserId') || peladaRankPointerId(row.get('user')) || ''
           );
-          if (!userId) continue;
+          if (!userId || restrictedUserIds.has(userId)) continue;
+          const stats = ensureStats(eventId);
+          const profile = peladaRankProfileRole(row.get('role') || 'athlete');
+          if (profile) stats.profiles.add(profile);
           stats.participantIds.add(userId);
           participantIds.add(userId);
         }
@@ -9431,7 +9543,21 @@ async function createEventMuralVoteForTarget(user, event, eventId, period, entry
   }
 
   let effectiveTargetRole = targetRole;
-  if (registrationRole === 'goalkeeper' || isGoalkeeperPosition(position)) {
+  if (targetRole === 'skilled_athlete') {
+    if (registrationRole !== 'athlete') {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        'Votacao de habilidade e apenas para atletas de linha.'
+      );
+    }
+    if (isGoalkeeperPosition(position)) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        'Goleiros nao participam da votacao de habilidade.'
+      );
+    }
+    effectiveTargetRole = 'skilled_athlete';
+  } else if (registrationRole === 'goalkeeper' || isGoalkeeperPosition(position)) {
     effectiveTargetRole = 'goalkeeper';
   } else if (registrationRole === 'athlete') {
     effectiveTargetRole = 'athlete';
@@ -9441,7 +9567,11 @@ async function createEventMuralVoteForTarget(user, event, eventId, period, entry
     effectiveTargetRole = registrationRole;
   }
 
-  if (effectiveTargetRole !== targetRole && registrationRole !== 'athlete') {
+  if (
+    effectiveTargetRole !== targetRole &&
+    registrationRole !== 'athlete' &&
+    targetRole !== 'skilled_athlete'
+  ) {
     throw new Parse.Error(
       Parse.Error.VALIDATION_ERROR,
       'O papel da votacao nao corresponde ao perfil do participante.'
@@ -10732,7 +10862,7 @@ async function loadExploreAthleteProfileRows(locationFilter) {
 
   for (const profile of profiles) {
     let user = profile.get('user');
-    if (!user || !user.id) continue;
+    if (!user || !user.id || user.get('restricted')) continue;
 
     if (!user.get('apelido') && !user.get('name') && !user.get('address')) {
       try {
@@ -10741,6 +10871,8 @@ async function loadExploreAthleteProfileRows(locationFilter) {
         continue;
       }
     }
+
+    if (user.get('restricted')) continue;
 
     if (!userMatchesMuralLocationFilter(user, locationFilter)) continue;
 
@@ -13022,6 +13154,66 @@ function getRegistrationUserId(registration) {
   return user && user.id ? String(user.id) : '';
 }
 
+function registrationAccountUserId(registration) {
+  const user = registration.get('user');
+  if (user && (user.id || user.objectId)) {
+    return String(user.id || user.objectId);
+  }
+  const explicit = String(registration.get('participantUserId') || '').trim();
+  if (explicit && explicit.indexOf('anon_') !== 0) {
+    return explicit;
+  }
+  return '';
+}
+
+async function assertEventRegistrationApelidoAndRole(registration) {
+  const eventPtr = registration.get('event');
+  if (!eventPtr || !eventPtr.id) {
+    return;
+  }
+
+  const user = registration.get('user');
+  const userId = registrationAccountUserId(registration);
+  const role = String(registration.get('role') || '').trim();
+  const apelido = String(registration.get('apelido') || '').trim();
+
+  if (user && userId && role) {
+    const sameRole = await new Parse.Query('EventRegistration')
+      .equalTo('event', eventPtr)
+      .equalTo('user', user)
+      .equalTo('role', role)
+      .first({ useMasterKey: true });
+    if (sameRole && sameRole.id !== registration.id) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        'Voce ja esta inscrito neste papel neste evento.'
+      );
+    }
+  }
+
+  if (!apelido) {
+    return;
+  }
+
+  const rows = await new Parse.Query('EventRegistration')
+    .equalTo('event', eventPtr)
+    .equalTo('apelido', apelido)
+    .include('user')
+    .limit(50)
+    .find({ useMasterKey: true });
+
+  for (const row of rows) {
+    if (registration.id && row.id === registration.id) {
+      continue;
+    }
+    const rowUserId = registrationAccountUserId(row);
+    if (userId && rowUserId && rowUserId === userId) {
+      continue;
+    }
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Apelido ja utilizado neste evento.');
+  }
+}
+
 async function loadActiveSocioUserIdsForEvent(event) {
   const pelada = event.get('pelada');
   if (!pelada || !pelada.id) {
@@ -14441,11 +14633,12 @@ Parse.Cloud.define('createSupplementaryEventInvitation', async (request) => {
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', invitedUser)
+    .equalTo('role', requiredRole)
     .first({ useMasterKey: true });
   if (existingReg) {
     throw new Parse.Error(
       Parse.Error.VALIDATION_ERROR,
-      'Este usuario ja esta inscrito neste evento.'
+      'Este usuario ja esta inscrito neste papel neste evento.'
     );
   }
 
@@ -14888,6 +15081,7 @@ async function createTeamMatchInvitation(event, invitedUserId, invitedBy, teamSi
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', invitedUser)
+    .equalTo('role', 'athlete')
     .first({ useMasterKey: true });
   if (existingReg) return null;
 
@@ -15487,6 +15681,393 @@ Parse.Cloud.define('listTeamMatchInboxNotices', async (request) => {
   return rows.map(mapTeamMatchEventRow);
 });
 
+const PELADA_SERIES_MAX_DATES = 12;
+const PELADA_RESCHEDULE_MIN_DELTA_MS = 15 * 60 * 1000;
+
+function peladaSeriesAddressKey(address) {
+  const row = address && typeof address === 'object' ? address : {};
+  const lat = Number(row.latitude);
+  const lng = Number(row.longitude);
+  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    return `geo:${lat.toFixed(4)}:${lng.toFixed(4)}`;
+  }
+  return [row.street, row.neighborhood, row.city, row.state, row.zipCode]
+    .map((part) => String(part || '').trim().toLowerCase())
+    .join('|');
+}
+
+function peladaSeriesComplementKey(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+async function findPeladaSeriesLocationConflict(start, end, address, complement) {
+  const query = new Parse.Query('Event');
+  query.lessThan('startTime', end);
+  query.greaterThan('endTime', start);
+  query.notEqualTo('isFinished', true);
+  query.limit(80);
+  const rows = await query.find({ useMasterKey: true });
+  const key = peladaSeriesAddressKey(address);
+  const complementKey = peladaSeriesComplementKey(complement);
+  for (const row of rows) {
+    if (row.get('cancelledAt')) continue;
+    if (peladaSeriesAddressKey(row.get('address') || {}) !== key) continue;
+    if (peladaSeriesComplementKey(row.get('locationComplement')) !== complementKey) continue;
+    return row;
+  }
+  return null;
+}
+
+function shiftDateField(event, field, deltaMs) {
+  const value = event.get(field);
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    event.set(field, new Date(value.getTime() + deltaMs));
+  }
+}
+
+async function assertPeladaOrEventAdmin(user, event) {
+  if (typeof assertCanNotifyEventParticipants === 'function') {
+    await assertCanNotifyEventParticipants(user, event);
+    return;
+  }
+  throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Sem permissao para alterar este evento.');
+}
+
+function peladaEventStillAhead(event) {
+  if (!event || event.get('isFinished') || event.get('cancelledAt')) return false;
+  const start = event.get('startTime');
+  return start instanceof Date && start.getTime() > Date.now();
+}
+
+Parse.Cloud.define('createPeladaEventSeries', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+
+  const peladaId = String(request.params.peladaId || '').trim();
+  const name = String(request.params.name || '').trim();
+  const type = String(request.params.type || 'pelada');
+  const slots = Array.isArray(request.params.slots) ? request.params.slots : [];
+  if (!peladaId || name.length < 2) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a pelada e o nome do evento.');
+  }
+  if (type === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Recorrencia vale para eventos da pelada.');
+  }
+  if (!slots.length || slots.length > PELADA_SERIES_MAX_DATES) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe de 1 a 12 datas.');
+  }
+
+  const pelada = await new Parse.Query('Pelada').get(peladaId, { useMasterKey: true });
+  const peladaAdmin = pelada.get('admin');
+  if (!peladaAdmin || peladaAdmin.id !== user.id) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'Apenas o administrador da pelada pode criar eventos.'
+    );
+  }
+
+  const address = request.params.address || {};
+  const locationComplement = String(request.params.locationComplement || '').trim();
+  const participationFee = Math.max(0, Number(request.params.participationFee || 0));
+  const pixKey1 = String(request.params.pixKey1 || '').trim();
+  const pixKey2 = String(request.params.pixKey2 || '').trim();
+  const pixKey3 = String(request.params.pixKey3 || '').trim();
+  if (participationFee > 0 && !pixKey1 && !pixKey2 && !pixKey3) {
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      'Informe ao menos uma chave PIX quando houver valor de participacao.'
+    );
+  }
+
+  const parsedSlots = slots.map((slot) => {
+    const startTime = new Date(slot && slot.startTime);
+    const endTime = new Date(slot && slot.endTime);
+    if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime()) || endTime <= startTime) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Cada data precisa de inicio e fim validos.');
+    }
+    if (startTime.getTime() <= Date.now()) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'As datas da serie precisam estar no futuro.');
+    }
+    return {
+      startTime,
+      endTime,
+      registrationOpensAt: slot.registrationOpensAt ? new Date(slot.registrationOpensAt) : new Date(),
+      registrationClosesAt: slot.registrationClosesAt ? new Date(slot.registrationClosesAt) : startTime,
+    };
+  });
+
+  for (let i = 0; i < parsedSlots.length; i += 1) {
+    for (let j = i + 1; j < parsedSlots.length; j += 1) {
+      const a = parsedSlots[i];
+      const b = parsedSlots[j];
+      if (a.startTime < b.endTime && b.startTime < a.endTime) {
+        throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'As datas da serie se sobrepoem.');
+      }
+    }
+  }
+
+  for (const slot of parsedSlots) {
+    const conflict = await findPeladaSeriesLocationConflict(
+      slot.startTime,
+      slot.endTime,
+      address,
+      locationComplement
+    );
+    if (conflict) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        `Ja existe o evento "${conflict.get('name') || 'evento'}" no mesmo local e horario.`
+      );
+    }
+  }
+
+  const recurrenceGroupId = parsedSlots.length > 1 ? `series_${Date.now()}_${user.id}` : '';
+  const freshUser = await new Parse.Query(Parse.User).get(user.id, { useMasterKey: true });
+  const adminName =
+    freshUser.get('apelido') || freshUser.get('name') || freshUser.getUsername() || 'Administrador';
+  const createdIds = [];
+
+  for (const slot of parsedSlots) {
+    const event = new Parse.Object('Event');
+    event.set('pelada', pelada);
+    event.set('name', name);
+    event.set('type', type === 'racha' ? 'racha' : 'pelada');
+    event.set('startTime', slot.startTime);
+    event.set('endTime', slot.endTime);
+    event.set('address', address);
+    event.set('locationComplement', locationComplement);
+    event.set('admin', freshUser);
+    event.set('adminUserId', freshUser.id);
+    event.set('adminApelido', freshUser.get('apelido') || '');
+    event.set('adminName', adminName);
+    if (freshUser.get('avatarUrl')) event.set('adminAvatarUrl', freshUser.get('avatarUrl'));
+    event.set('readOnlyAt', new Date(slot.endTime.getTime() + 2 * 60 * 60 * 1000));
+    event.set('registrationOpensAt', slot.registrationOpensAt);
+    event.set('registrationClosesAt', slot.registrationClosesAt);
+    event.set('useArrivalOrderForTeams', !!request.params.useArrivalOrderForTeams);
+    event.set('participationFee', participationFee);
+    event.set('pixKey1', pixKey1);
+    event.set('pixKey2', pixKey2);
+    event.set('pixKey3', pixKey3);
+    event.set('gateTicketControlEnabled', !!request.params.gateTicketControlEnabled);
+    if (recurrenceGroupId) event.set('recurrenceGroupId', recurrenceGroupId);
+    await event.save(null, { useMasterKey: true });
+    createdIds.push(event.id);
+    if (typeof notifyNewPeladaEvent === 'function') {
+      try {
+        await notifyNewPeladaEvent(event);
+      } catch (error) {
+        console.error('notifyNewPeladaEvent series failed', error);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    recurrenceGroupId: recurrenceGroupId || undefined,
+    eventIds: createdIds,
+    count: createdIds.length,
+  };
+});
+
+async function registrationBlocksRecurringDelete(registration) {
+  if (registration.get('paymentConfirmed')) return 'pagamento confirmado';
+  if (registration.get('gateTicketEntryAt')) return 'ingresso ja utilizado';
+  return '';
+}
+
+async function notifyDeletedPeladaEvent(event, actor) {
+  const audience =
+    typeof collectConfirmedParticipantUserIdsForEvent === 'function'
+      ? await collectConfirmedParticipantUserIdsForEvent(event)
+      : [];
+  if (!audience.length) return;
+  const eventName = event.get('name') || 'evento';
+  const body = `O evento "${eventName}" foi excluido antes de acontecer.`;
+  const pelada = event.get('pelada');
+  const peladaId = pelada && pelada.id ? pelada.id : '';
+  if (typeof sendPushToUsers === 'function') {
+    await sendPushToUsers(
+      audience,
+      {
+        title: 'Evento excluido',
+        alert: body,
+        data: { type: 'event_cancelled', eventId: event.id, peladaId },
+      },
+      { throwOnError: false }
+    );
+  }
+  if (typeof createAppMessages === 'function') {
+    await createAppMessages(audience, {
+      senderId: actor && actor.id ? actor.id : '',
+      kind: 'event_cancelled',
+      title: 'Evento excluido',
+      body,
+      relatedClass: 'Event',
+      relatedId: event.id,
+      actionRoute: peladaId ? `/pelada/${peladaId}` : '/tabs/peladas',
+    });
+  }
+}
+
+Parse.Cloud.define('deleteFutureRecurringPeladaEvents', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const eventId = String(request.params.eventId || '').trim();
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'eventId obrigatorio.');
+  }
+  const anchor = await new Parse.Query('Event').include('pelada').get(eventId, { useMasterKey: true });
+  if (anchor.get('type') === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Exclusao em serie vale para eventos da pelada.');
+  }
+  await assertPeladaOrEventAdmin(user, anchor);
+  const groupId = String(anchor.get('recurrenceGroupId') || '').trim();
+  if (!groupId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Este evento nao faz parte de uma serie.');
+  }
+
+  const siblings = await new Parse.Query('Event')
+    .equalTo('recurrenceGroupId', groupId)
+    .limit(PELADA_SERIES_MAX_DATES)
+    .find({ useMasterKey: true });
+
+  const deletedIds = [];
+  const blocked = [];
+  for (const event of siblings) {
+    if (!peladaEventStillAhead(event)) continue;
+    const regs = await new Parse.Query('EventRegistration')
+      .equalTo('event', event)
+      .limit(500)
+      .find({ useMasterKey: true });
+    let blockReason = '';
+    for (const registration of regs) {
+      blockReason = await registrationBlocksRecurringDelete(registration);
+      if (blockReason) break;
+    }
+    if (blockReason) {
+      blocked.push({
+        eventId: event.id,
+        name: event.get('name') || 'evento',
+        reason: blockReason,
+      });
+      continue;
+    }
+    try {
+      await notifyDeletedPeladaEvent(event, user);
+    } catch (error) {
+      console.error('notifyDeletedPeladaEvent failed', error);
+    }
+    if (regs.length) {
+      await Parse.Object.destroyAll(regs, { useMasterKey: true });
+    }
+    await event.destroy({ useMasterKey: true });
+    deletedIds.push(event.id);
+  }
+
+  return { ok: true, deletedIds, blocked };
+});
+
+Parse.Cloud.define('cancelPeladaEvent', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const eventId = String(request.params.eventId || '').trim();
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'eventId obrigatorio.');
+  }
+  const event = await new Parse.Query('Event').include('pelada').get(eventId, { useMasterKey: true });
+  if (event.get('type') === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Use o cancelamento de confronto.');
+  }
+  await assertPeladaOrEventAdmin(user, event);
+  if (event.get('cancelledAt') || event.get('isFinished')) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Este evento ja foi encerrado ou cancelado.');
+  }
+  const start = event.get('startTime');
+  if (!(start instanceof Date) || start.getTime() <= Date.now()) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'So e possivel cancelar um evento que ainda nao comecou.');
+  }
+  const reason = String(request.params.reason || '').trim().slice(0, 220);
+  event.set('cancelledAt', new Date());
+  event.set('isFinished', true);
+  event.set('lastScheduleChangeAt', new Date());
+  event.set('lastScheduleChangeBy', user);
+  if (reason) event.set('lastScheduleChangeReason', reason);
+  await event.save(null, { useMasterKey: true });
+  return { ok: true, eventId: event.id };
+});
+
+Parse.Cloud.define('reschedulePeladaEvent', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const eventId = String(request.params.eventId || '').trim();
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'eventId obrigatorio.');
+  }
+  const event = await new Parse.Query('Event').include('pelada').get(eventId, { useMasterKey: true });
+  if (event.get('type') === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Use a remarcacao de confronto.');
+  }
+  await assertPeladaOrEventAdmin(user, event);
+  if (!peladaEventStillAhead(event)) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'So e possivel prorrogar um evento que ainda nao comecou.');
+  }
+  const oldStart = event.get('startTime');
+  const oldEnd = event.get('endTime');
+  const newStart = new Date(request.params.startTime);
+  if (!(oldStart instanceof Date) || !(oldEnd instanceof Date) || Number.isNaN(newStart.getTime())) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a nova data.');
+  }
+  if (newStart.getTime() <= Date.now()) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'A nova data precisa estar no futuro.');
+  }
+  const delta = newStart.getTime() - oldStart.getTime();
+  if (Math.abs(delta) < PELADA_RESCHEDULE_MIN_DELTA_MS) {
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      'A nova data precisa diferir pelo menos 15 minutos.'
+    );
+  }
+  const newEnd = new Date(oldEnd.getTime() + delta);
+  const conflict = await findPeladaSeriesLocationConflict(
+    newStart,
+    newEnd,
+    event.get('address') || {},
+    event.get('locationComplement') || ''
+  );
+  if (conflict && conflict.id !== event.id) {
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      `Ja existe o evento "${conflict.get('name') || 'evento'}" no mesmo local e horario.`
+    );
+  }
+  const reason = String(request.params.reason || '').trim().slice(0, 220);
+  event.set('startTime', newStart);
+  event.set('endTime', newEnd);
+  event.set('readOnlyAt', new Date(newEnd.getTime() + 2 * 60 * 60 * 1000));
+  shiftDateField(event, 'registrationOpensAt', delta);
+  shiftDateField(event, 'registrationClosesAt', delta);
+  shiftDateField(event, 'votingOpensAt', delta);
+  shiftDateField(event, 'votingClosesAt', delta);
+  shiftDateField(event, 'sumulaOpensAt', delta);
+  shiftDateField(event, 'sumulaClosesAt', delta);
+  shiftDateField(event, 'scoutApontamentoOpensAt', delta);
+  shiftDateField(event, 'scoutApontamentoClosesAt', delta);
+  event.set('lastScheduleChangeAt', new Date());
+  event.set('lastScheduleChangeBy', user);
+  if (reason) event.set('lastScheduleChangeReason', reason);
+  await event.save(null, { useMasterKey: true });
+  return { ok: true, eventId: event.id, startTime: newStart.toISOString() };
+});
+
 // --- 10-pelada.js ---
 
 /** Pelada — socios, participantes e apresentacao de perfil */
@@ -15496,6 +16077,16 @@ Parse.Cloud.beforeSave('Pelada', (request) => {
   if (!pelada) return;
   if (pelada.get('statsConflictSource') === 'scout') {
     pelada.set('statsConflictSource', 'referee');
+  }
+  if (request.master || pelada.isNew() || !pelada.dirty('restricted')) return;
+  const user = request.user;
+  const admin = pelada.get('admin');
+  const adminId = (admin && admin.id) || pelada.get('adminUserId') || '';
+  if (!user || !adminId || user.id !== String(adminId)) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'Apenas o administrador pode alterar pelada restrita.'
+    );
   }
 });
 
@@ -15685,6 +16276,21 @@ Parse.Cloud.define('listPeladasForFeed', async (request) => {
   query.ascending('name');
   const results = await query.find({ useMasterKey: true });
   const currentUserId = request.user.id;
+  const memberPeladaIds = new Set();
+  try {
+    const membershipQuery = new Parse.Query('PeladaMembership');
+    membershipQuery.equalTo('user', Parse.User.createWithoutData(currentUserId));
+    membershipQuery.equalTo('status', 'active');
+    membershipQuery.select(['pelada']);
+    membershipQuery.limit(500);
+    const memberships = await membershipQuery.find({ useMasterKey: true });
+    for (const membership of memberships) {
+      const ptr = membership.get('pelada');
+      if (ptr && ptr.id) memberPeladaIds.add(String(ptr.id));
+    }
+  } catch (error) {
+    console.error('listPeladasForFeed memberships failed', error);
+  }
   const rows = [];
   const toHeal = [];
 
@@ -15749,6 +16355,11 @@ Parse.Cloud.define('listPeladasForFeed', async (request) => {
     }
 
     const address = pelada.get('address') || {};
+    const restricted = !!pelada.get('restricted');
+    const isAdmin = !!adminId && adminId === currentUserId;
+    if (restricted && !isAdmin && !memberPeladaIds.has(pelada.id)) {
+      continue;
+    }
     rows.push({
       objectId: pelada.id,
       name: pelada.get('name') || '',
@@ -15775,7 +16386,8 @@ Parse.Cloud.define('listPeladasForFeed', async (request) => {
         'requireProfilePresentationOnFirstEvent'
       ),
       allowTeamSplitAfterEventEnd: !!pelada.get('allowTeamSplitAfterEventEnd'),
-      isCurrentUserAdmin: !!adminId && adminId === currentUserId,
+      restricted,
+      isCurrentUserAdmin: isAdmin,
     });
   }
 
@@ -16244,9 +16856,17 @@ Parse.Cloud.beforeSave('EventRegistration', async (request) => {
     return;
   }
 
-  const user = registration.get('user');
   const eventPtr = registration.get('event');
-  if (!user || !eventPtr || !eventPtr.id) {
+  if (!eventPtr || !eventPtr.id) {
+    return;
+  }
+
+  if (typeof assertEventRegistrationApelidoAndRole === 'function') {
+    await assertEventRegistrationApelidoAndRole(registration);
+  }
+
+  const user = registration.get('user');
+  if (!user) {
     return;
   }
 
@@ -16758,6 +17378,8 @@ Parse.Cloud.define('searchAthletes', async (request) => {
       }
     }
 
+    if (user.get('restricted')) continue;
+
     const userId = user.id;
     if (seen.has(userId)) continue;
 
@@ -16819,7 +17441,7 @@ Parse.Cloud.define('searchAthletes', async (request) => {
       .find({ useMasterKey: true });
 
     for (const user of matchingUsers) {
-      if (!user.id || seen.has(user.id)) continue;
+      if (!user.id || seen.has(user.id) || user.get('restricted')) continue;
       const athleteProfile = await new Parse.Query('AthleteProfile')
         .equalTo('user', user)
         .first({ useMasterKey: true });
@@ -17054,6 +17676,10 @@ Parse.Cloud.define('getAthletePublicProfile', async (request) => {
   const athleteProfile = await athleteQuery.first({ useMasterKey: true });
 
   if (!athleteProfile) {
+    return null;
+  }
+
+  if (user.get('restricted') && request.user.id !== user.id) {
     return null;
   }
 
@@ -17804,6 +18430,7 @@ async function homeDirectoryUsersFromMap(map, filterUserId) {
     const draft = map.get(userId);
     if (!draft) continue;
     const user = usersById.get(userId);
+    if (user && user.get('restricted')) continue;
     rows.push(serializeHomeDirectoryUser(draft, user));
   }
   return rows;
@@ -17824,11 +18451,12 @@ Parse.Cloud.define('listHomeDirectoryUsers', async (request) => {
   return rows.slice(0, HOME_DIRECTORY_MAX);
 });
 
-async function buildHomeDirectoryUserForId(userId) {
+async function buildHomeDirectoryUserForId(userId, viewerId) {
   const draft = homeDirectoryBlankUser(userId);
   let found = false;
   const usersById = await loadUsersForHomeDirectory([userId]);
   const user = usersById.get(userId);
+  if (user && user.get('restricted') && String(viewerId || '') !== String(userId)) return null;
   if (user) {
     found = true;
     homeDirectoryApplyUser(draft, user);
@@ -17863,7 +18491,7 @@ Parse.Cloud.define('getHomeDirectoryUser', async (request) => {
   if (!userId) {
     throw new Parse.Error(Parse.Error.INVALID_QUERY, 'userId obrigatorio.');
   }
-  return buildHomeDirectoryUserForId(userId);
+  return buildHomeDirectoryUserForId(userId, request.user.id);
 });
 
 function toProfileSearchResultFromUser(user, role) {
@@ -17889,7 +18517,7 @@ async function appendUsersByPrimaryRole(byUserId, role, search) {
     .limit(500)
     .find({ useMasterKey: true });
   for (const user of users) {
-    if (!user.id) continue;
+    if (!user.id || user.get('restricted')) continue;
     const entry = toProfileSearchResultFromUser(user, role);
     if (!matchesProfileSearchQuery(entry, search)) continue;
     const existing = byUserId.get(entry.userId);
@@ -18370,7 +18998,7 @@ Parse.Cloud.define('searchProfiles', async (request) => {
     const user = await new Parse.Query(Parse.User)
       .get(rawQuery, { useMasterKey: true })
       .catch(() => null);
-    if (user && user.id) {
+    if (user && user.id && !user.get('restricted')) {
       let entry = null;
       if (isProfessionalProfileRole(role)) {
         const userPtr = Parse.User.createWithoutData(user.id);
@@ -18602,8 +19230,29 @@ Parse.Cloud.define('searchProfiles', async (request) => {
     return a.displayName.localeCompare(b.displayName, 'pt-BR');
   });
 
-  return ranked.slice(0, resultCap);
+  const visible = await omitRestrictedProfileEntries(ranked);
+  return visible.slice(0, resultCap);
 });
+
+async function omitRestrictedProfileEntries(entries) {
+  const ids = [...new Set((entries || []).map((entry) => String(entry.userId || '')).filter(Boolean))];
+  if (!ids.length) return entries || [];
+  const restricted = new Set();
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const rows = await new Parse.Query(Parse.User)
+      .containedIn('objectId', chunk)
+      .equalTo('restricted', true)
+      .select(['objectId'])
+      .limit(chunk.length)
+      .find({ useMasterKey: true });
+    for (const row of rows) {
+      if (row.id) restricted.add(row.id);
+    }
+  }
+  if (!restricted.size) return entries;
+  return entries.filter((entry) => !restricted.has(String(entry.userId || '')));
+}
 
 async function loadDedicatedProfileRowForPublicRole(userId, role) {
   if (role !== 'fan' && role !== 'athlete') return null;
@@ -18667,6 +19316,10 @@ Parse.Cloud.define('getRolePublicProfile', async (request) => {
       dedicatedProfileRow,
     })
   ) {
+    return null;
+  }
+
+  if (user && user.get('restricted') && request.user.id !== user.id) {
     return null;
   }
 
@@ -24307,6 +24960,7 @@ Parse.Cloud.define('requestTeamMatchParticipation', async (request) => {
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', user)
+    .equalTo('role', 'athlete')
     .first({ useMasterKey: true });
   if (existingReg) {
     throw new Parse.Error(Parse.Error.DUPLICATE_VALUE, 'Voce ja esta inscrito neste confronto.');
@@ -24510,6 +25164,7 @@ Parse.Cloud.define('respondTeamMatchParticipation', async (request) => {
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', athlete)
+    .equalTo('role', 'athlete')
     .first({ useMasterKey: true });
   if (!existingReg) {
     try {
@@ -25529,6 +26184,7 @@ function teamMatchWinRatePercent(wins, draws, played) {
 }
 
 async function eventCountsForTeamMatchRanking(event) {
+  if (event.get('cancelledAt')) return false;
   if (event.get('isFinished')) return true;
   const start = event.get('startTime');
   if (!start || start > new Date()) return false;
@@ -25553,8 +26209,13 @@ async function loadFinishedTeamMatchEventsForTeam(teamId, limit) {
     .descending('startTime')
     .limit(cap)
     .find({ useMasterKey: true });
+  const privacy =
+    typeof loadAppMuralPrivacy === 'function'
+      ? await loadAppMuralPrivacy(candidates.map((event) => event.id))
+      : { excludedEventIds: new Set() };
   const events = [];
   for (const event of candidates) {
+    if (privacy.excludedEventIds.has(event.id)) continue;
     if (await eventCountsForTeamMatchRanking(event)) {
       events.push(event);
     }
@@ -26490,8 +27151,13 @@ Parse.Cloud.define('getMuralTeamMatchDashboard', async (request) => {
     applyMuralLocationFilterToEventQuery(candidateQuery, locationFilter);
   }
   const candidateEvents = await candidateQuery.find({ useMasterKey: true });
+  const privacy =
+    typeof loadAppMuralPrivacy === 'function'
+      ? await loadAppMuralPrivacy(candidateEvents.map((event) => event.id))
+      : { excludedEventIds: new Set(), restrictedUserIds: new Set() };
   const finishedEvents = [];
   for (const event of candidateEvents) {
+    if (privacy.excludedEventIds.has(event.id)) continue;
     if (await eventCountsForTeamMatchRanking(event)) {
       finishedEvents.push(event);
     }
@@ -26501,7 +27167,15 @@ Parse.Cloud.define('getMuralTeamMatchDashboard', async (request) => {
   const locationStats = buildEventLocationStats(finishedEvents);
 
   const spotlightEvents = finishedEvents.slice(0, TEAM_MATCH_SPOTLIGHT_EVENT_LIMIT);
-  const performanceRaw = await findRowsForEvents('EventPerformance', spotlightEvents);
+  const performanceRaw = (
+    await findRowsForEvents('EventPerformance', spotlightEvents)
+  ).filter((row) => {
+    const userId =
+      typeof getPerformanceParticipantId === 'function'
+        ? String(getPerformanceParticipantId(row) || '')
+        : '';
+    return !userId || !privacy.restrictedUserIds.has(userId);
+  });
 
   const spotlight = await buildTeamMatchSpotlightCards(spotlightEvents, performanceRaw);
 
@@ -27305,7 +27979,11 @@ Parse.Cloud.define('prodDataPurge', async (request) => {
 /** Postagens de fotos (galeria contextual) — atleta, time, lenda, evento/confronto */
 
 const PHOTO_POST_CLASS = 'PhotoPost';
+const PHOTO_REACTION_CLASS = 'PhotoReaction';
+const PHOTO_COMMENT_CLASS = 'PhotoComment';
+const PHOTO_REACTION_KINDS = new Set(['like', 'gol', 'garra', 'risada']);
 const PHOTO_CAPTION_MAX = 280;
+const PHOTO_COMMENT_MAX = 280;
 const PHOTO_SUBJECT_KINDS = new Set([
   'event',
   'athlete_user',
@@ -27362,6 +28040,179 @@ function personDisplayFromUser(user) {
   return { name, avatarUrl };
 }
 
+function emptyPhotoReactionCounts() {
+  return { like: 0, gol: 0, garra: 0, risada: 0 };
+}
+
+function normalizePhotoReactionKind(value) {
+  if (value == null) return null;
+  const reaction = String(value).trim();
+  if (!reaction) return null;
+  if (!PHOTO_REACTION_KINDS.has(reaction)) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'Reacao invalida.');
+  }
+  return reaction;
+}
+
+async function attachPhotoReactionsToPosts(posts, user) {
+  const postIds = posts.map((p) => p.objectId).filter(Boolean);
+  if (!postIds.length) {
+    return posts;
+  }
+  const countsByPost = {};
+  const myByPost = {};
+  for (const id of postIds) {
+    countsByPost[id] = emptyPhotoReactionCounts();
+    myByPost[id] = null;
+  }
+  const reactions = await new Parse.Query(PHOTO_REACTION_CLASS)
+    .containedIn('photoPostId', postIds)
+    .limit(Math.min(postIds.length * 200, 5000))
+    .find({ useMasterKey: true });
+  const userId = user && user.id ? user.id : '';
+  for (const row of reactions) {
+    const postId =
+      String(row.get('photoPostId') || '').trim() ||
+      (row.get('photoPost') && row.get('photoPost').id ? row.get('photoPost').id : '');
+    const kind = row.get('reaction');
+    if (!postId || !PHOTO_REACTION_KINDS.has(kind) || !countsByPost[postId]) {
+      continue;
+    }
+    countsByPost[postId][kind] += 1;
+    if (userId && String(row.get('userId') || '') === userId) {
+      myByPost[postId] = kind;
+    }
+  }
+  return posts.map((p) => ({
+    ...p,
+    reactionCounts: countsByPost[p.objectId] || emptyPhotoReactionCounts(),
+    myReaction: myByPost[p.objectId] ?? null,
+  }));
+}
+
+async function reactionTotalsForPhotoPost(photoPostId, userId) {
+  const reactions = await new Parse.Query(PHOTO_REACTION_CLASS)
+    .equalTo('photoPostId', photoPostId)
+    .limit(5000)
+    .find({ useMasterKey: true });
+  const reactionCounts = emptyPhotoReactionCounts();
+  let myReaction = null;
+  for (const row of reactions) {
+    const kind = row.get('reaction');
+    if (!PHOTO_REACTION_KINDS.has(kind)) continue;
+    reactionCounts[kind] += 1;
+    if (userId && String(row.get('userId') || '') === userId) {
+      myReaction = kind;
+    }
+  }
+  return { reactionCounts, myReaction };
+}
+
+function photoPostEventId(postOrRow) {
+  if (postOrRow && typeof postOrRow.get === 'function') {
+    const fromPointer =
+      postOrRow.get('event') && postOrRow.get('event').id ? postOrRow.get('event').id : '';
+    return (
+      String(postOrRow.get('eventId') || '').trim() ||
+      fromPointer ||
+      (postOrRow.get('subjectKind') === 'event' ? String(postOrRow.get('subjectId') || '').trim() : '')
+    );
+  }
+  return (
+    String((postOrRow && postOrRow.eventId) || '').trim() ||
+    (postOrRow && postOrRow.subjectKind === 'event' ? String(postOrRow.subjectId || '').trim() : '')
+  );
+}
+
+async function assertCanInteractWithPhoto(post, user) {
+  if (post.get('subjectKind') !== 'event') return;
+  const eventId = photoPostEventId(post);
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Evento da foto nao encontrado.');
+  }
+  await assertEffectivelyConfirmedOnEvent(user, eventId);
+}
+
+async function viewerCanReactToMappedPost(mapped, user, cache) {
+  if (!user) return false;
+  if (!mapped || mapped.subjectKind !== 'event') return !!user;
+  const eventId = photoPostEventId(mapped);
+  if (!eventId) return false;
+  if (cache.has(eventId)) return cache.get(eventId);
+  let ok = false;
+  try {
+    await assertEffectivelyConfirmedOnEvent(user, eventId);
+    ok = true;
+  } catch (error) {
+    if (!(error && error.code === Parse.Error.OPERATION_FORBIDDEN)) throw error;
+  }
+  cache.set(eventId, ok);
+  return ok;
+}
+
+function mapPhotoCommentRow(row) {
+  const author = row.get('author');
+  return {
+    objectId: row.id,
+    photoPostId: String(row.get('photoPostId') || ''),
+    authorId: author && author.id ? author.id : String(row.get('authorId') || ''),
+    authorName: row.get('authorName') || personDisplayFromUser(author).name,
+    text: String(row.get('text') || ''),
+    createdAt: row.get('createdAt') ? row.get('createdAt').toISOString() : null,
+  };
+}
+
+async function attachPhotoCommentsToPosts(posts) {
+  const ids = posts.map((p) => p.objectId).filter(Boolean);
+  if (!ids.length) return posts;
+  const rows = await new Parse.Query(PHOTO_COMMENT_CLASS)
+    .containedIn('photoPostId', ids)
+    .descending('createdAt')
+    .limit(Math.min(ids.length * 30, 500))
+    .find({ useMasterKey: true });
+  const byPost = {};
+  for (const row of rows) {
+    const postId = String(row.get('photoPostId') || '');
+    if (!postId) continue;
+    if (!byPost[postId]) byPost[postId] = [];
+    if (byPost[postId].length >= 30) continue;
+    byPost[postId].push(mapPhotoCommentRow(row));
+  }
+  return posts.map((p) => ({
+    ...p,
+    comments: (byPost[p.objectId] || []).slice().reverse(),
+  }));
+}
+
+async function omitPhotoPostsReportedByUser(posts, user) {
+  if (!user || !posts.length) return posts;
+  const ids = posts.map((p) => p.objectId).filter(Boolean);
+  if (!ids.length) return posts;
+  const reports = await new Parse.Query('ContentReport')
+    .equalTo('subjectKind', 'photo_post')
+    .equalTo('reporter', user)
+    .containedIn('subjectId', ids)
+    .limit(ids.length)
+    .find({ useMasterKey: true });
+  const hidden = new Set(reports.map((row) => String(row.get('subjectId') || '')));
+  if (!hidden.size) return posts;
+  return posts.filter((p) => !hidden.has(p.objectId));
+}
+
+async function decoratePhotoSocial(posts, user) {
+  const withReactions = await attachPhotoReactionsToPosts(posts, user);
+  const withComments = await attachPhotoCommentsToPosts(withReactions);
+  const cache = new Map();
+  const out = [];
+  for (const post of withComments) {
+    out.push({
+      ...post,
+      canReact: await viewerCanReactToMappedPost(post, user, cache),
+    });
+  }
+  return out;
+}
+
 function mapPhotoPostRow(row) {
   const author = row.get('author');
   const event = row.get('event');
@@ -27406,8 +28257,16 @@ async function assertEffectivelyConfirmedOnEvent(user, eventId) {
   return { event, registration };
 }
 
+async function userAccountIsRestricted(user) {
+  if (!user || !user.id) return false;
+  if (user.get && user.get('restricted') === true) return true;
+  const fresh = await new Parse.Query(Parse.User).get(user.id, { useMasterKey: true });
+  return fresh.get('restricted') === true;
+}
+
 async function userCanPostPhoto(subjectKind, subjectId, user) {
   if (!user) return false;
+  if (await userAccountIsRestricted(user)) return false;
   try {
     if (subjectKind === 'event') {
       await assertEffectivelyConfirmedOnEvent(user, subjectId);
@@ -27496,8 +28355,12 @@ Parse.Cloud.define('createPhotoPost', async (request) => {
   }
   const imageUrl = assertPhotoPublicUrl(request.params.imageUrl, 'Foto');
   let caption = trimPhotoCaption(request.params.caption);
-  if (caption && typeof assertCommentDiscipline === 'function') {
-    assertCommentDiscipline(caption);
+  if (caption) {
+    if (typeof assertTextDiscipline === 'function') {
+      assertTextDiscipline(caption, 'photo_caption');
+    } else if (typeof assertCommentDiscipline === 'function') {
+      assertCommentDiscipline(caption);
+    }
   }
 
   await assertCanCreatePhotoPost(subjectKind, subjectId, user);
@@ -27542,6 +28405,12 @@ Parse.Cloud.define('createPhotoPost', async (request) => {
       row.set('eventId', eventId);
     }
   }
+
+  const moderationStatus =
+    typeof defaultPhotoModerationStatusForUser === 'function'
+      ? defaultPhotoModerationStatusForUser(user)
+      : 'approved';
+  row.set('moderationStatus', moderationStatus);
 
   await row.save(null, { useMasterKey: true });
   return { ok: true, post: mapPhotoPostRow(row) };
@@ -27608,14 +28477,134 @@ Parse.Cloud.define('listPhotoPosts', async (request) => {
     }
   }
 
+  const trimmed = posts.slice(0, limit);
+  const visible = await omitPhotoPostsReportedByUser(trimmed, user);
+  const enriched = await decoratePhotoSocial(visible, user);
   const canPost = await userCanPostPhoto(subjectKind, subjectId, user);
+  const canReact =
+    subjectKind === 'event' ? await userCanPostPhoto('event', subjectId, user) : !!user;
   return {
     ok: true,
     subjectKind,
     subjectId,
-    posts: posts.slice(0, limit),
+    posts: enriched,
     canPost,
+    canReact,
   };
+});
+
+Parse.Cloud.define('setPhotoReaction', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const photoPostId = String(request.params.photoPostId || '').trim();
+  if (!photoPostId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a foto.');
+  }
+  const reaction = normalizePhotoReactionKind(request.params.reaction);
+
+  const post = await new Parse.Query(PHOTO_POST_CLASS).get(photoPostId, { useMasterKey: true });
+  await assertCanInteractWithPhoto(post, user);
+  const subjectKind = post.get('subjectKind') || '';
+  const eventId = photoPostEventId(post);
+
+  const existing = await new Parse.Query(PHOTO_REACTION_CLASS)
+    .equalTo('photoPostId', photoPostId)
+    .equalTo('userId', user.id)
+    .first({ useMasterKey: true });
+
+  if (!reaction) {
+    if (existing) {
+      await existing.destroy({ useMasterKey: true });
+    }
+  } else if (existing) {
+    const current = existing.get('reaction');
+    if (current === reaction) {
+      await existing.destroy({ useMasterKey: true });
+    } else {
+      existing.set('reaction', reaction);
+      await existing.save(null, { useMasterKey: true });
+    }
+  } else {
+    const row = new Parse.Object(PHOTO_REACTION_CLASS);
+    row.set('photoPost', post);
+    row.set('photoPostId', photoPostId);
+    row.set('user', user);
+    row.set('userId', user.id);
+    if (subjectKind === 'event' && eventId) {
+      row.set('event', post.get('event') || Parse.Object.extend('Event').createWithoutData(eventId));
+      row.set('eventId', eventId);
+    }
+    row.set('reaction', reaction);
+    row.set('subjectKind', subjectKind);
+    await row.save(null, { useMasterKey: true });
+  }
+
+  const totals = await reactionTotalsForPhotoPost(photoPostId, user.id);
+  return {
+    ok: true,
+    photoPostId,
+    myReaction: totals.myReaction,
+    reactionCounts: totals.reactionCounts,
+  };
+});
+
+Parse.Cloud.define('addPhotoComment', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const photoPostId = String(request.params.photoPostId || '').trim();
+  const text = String(request.params.text || '').trim().slice(0, PHOTO_COMMENT_MAX);
+  if (!photoPostId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a foto.');
+  }
+  if (!text) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Escreva um comentario.');
+  }
+  if (await userAccountIsRestricted(user)) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Conta restrita nao pode comentar.');
+  }
+  if (typeof assertTextDiscipline === 'function') {
+    assertTextDiscipline(text, 'photo_comment');
+  } else if (typeof assertCommentDiscipline === 'function') {
+    assertCommentDiscipline(text);
+  }
+  const post = await new Parse.Query(PHOTO_POST_CLASS).get(photoPostId, { useMasterKey: true });
+  await assertCanInteractWithPhoto(post, user);
+  const display = personDisplayFromUser(user);
+  const row = new Parse.Object(PHOTO_COMMENT_CLASS);
+  row.set('photoPost', post);
+  row.set('photoPostId', photoPostId);
+  row.set('author', user);
+  row.set('authorId', user.id);
+  row.set('authorName', display.name);
+  row.set('text', text);
+  row.set('subjectKind', post.get('subjectKind') || '');
+  await row.save(null, { useMasterKey: true });
+  return { ok: true, comment: mapPhotoCommentRow(row) };
+});
+
+Parse.Cloud.define('deletePhotoComment', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const commentId = String(request.params.commentId || '').trim();
+  if (!commentId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe o comentario.');
+  }
+  const row = await new Parse.Query(PHOTO_COMMENT_CLASS).include('author').get(commentId, {
+    useMasterKey: true,
+  });
+  const author = row.get('author');
+  const authorId = author && author.id ? author.id : String(row.get('authorId') || '');
+  if (authorId !== user.id) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Sem permissao para remover este comentario.');
+  }
+  await row.destroy({ useMasterKey: true });
+  return { ok: true };
 });
 
 Parse.Cloud.define('deletePhotoPost', async (request) => {
@@ -27668,5 +28657,344 @@ Parse.Cloud.define('configurePhotoPostClassPermissions', async (request) => {
     created.push(PHOTO_POST_CLASS);
   }
 
-  return { ok: true, classes: 1, created, updated };
+  const reactionClp = {
+    find: {},
+    get: {},
+    count: {},
+    create: {},
+    update: {},
+    delete: {},
+    addField: {},
+    protectedFields: {},
+  };
+  const reactionSchema = new Parse.Schema(PHOTO_REACTION_CLASS);
+  reactionSchema.setCLP(reactionClp);
+  try {
+    await reactionSchema.update();
+    updated.push(PHOTO_REACTION_CLASS);
+  } catch {
+    await reactionSchema.save();
+    created.push(PHOTO_REACTION_CLASS);
+  }
+
+  const commentSchema = new Parse.Schema(PHOTO_COMMENT_CLASS);
+  commentSchema.setCLP(reactionClp);
+  try {
+    await commentSchema.update();
+    updated.push(PHOTO_COMMENT_CLASS);
+  } catch {
+    await commentSchema.save();
+    created.push(PHOTO_COMMENT_CLASS);
+  }
+
+  return { ok: true, classes: 3, created, updated };
+});
+
+// --- 21-content-discipline.js ---
+
+/**
+ * Moderação de texto e denúncias de conteúdo (fase 1 — regras/listas, sem API de imagem).
+ */
+
+const CONTENT_REPORT_CLASS = 'ContentReport';
+const NEW_ACCOUNT_PHOTO_MODERATION_DAYS = 7;
+
+/** Termos adicionais (grooming / explícitos) além de 01b-comment-discipline.js */
+const TEXT_DISCIPLINE_EXTRA_TERMS = [
+  'nudez infantil',
+  'pornografia infantil',
+  'menor de idade',
+  'só menor',
+  'vc e menor',
+  'voce e menor',
+  'manda nude',
+  'foto pelada',
+  'foto intima',
+];
+
+function assertTextDiscipline(text, context) {
+  const raw = String(text || '').trim();
+  if (!raw) return;
+  if (typeof assertCommentDiscipline === 'function') {
+    assertCommentDiscipline(raw);
+  }
+  const normalized =
+    typeof normalizeCommentDisciplineText === 'function'
+      ? normalizeCommentDisciplineText(raw)
+      : raw.toLowerCase();
+  for (const term of TEXT_DISCIPLINE_EXTRA_TERMS) {
+    const needle =
+      typeof normalizeCommentDisciplineText === 'function'
+        ? normalizeCommentDisciplineText(term)
+        : term;
+    if (needle && normalized.includes(needle)) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        'Texto fora das normas do app (proteção de menores e comunicação saudável).'
+      );
+    }
+  }
+}
+
+function isNewAppAccountForModeration(user) {
+  if (!user || !user.get) return false;
+  const createdAt = user.get('createdAt') || user.createdAt;
+  if (!(createdAt instanceof Date)) return false;
+  const ageMs = Date.now() - createdAt.getTime();
+  return ageMs < NEW_ACCOUNT_PHOTO_MODERATION_DAYS * 24 * 60 * 60 * 1000;
+}
+
+function defaultPhotoModerationStatusForUser(user) {
+  return isNewAppAccountForModeration(user) ? 'pending' : 'approved';
+}
+
+Parse.Cloud.define('reportPhotoPost', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const photoPostId = request.params.photoPostId ? String(request.params.photoPostId) : '';
+  const reason = String(request.params.reason || '').trim().slice(0, 500);
+  if (!photoPostId) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'photoPostId obrigatorio.');
+  }
+
+  const post = await new Parse.Query('PhotoPost').get(photoPostId, {
+    useMasterKey: true,
+  });
+  if (!post) {
+    throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'Publicacao nao encontrada.');
+  }
+
+  const existing = await new Parse.Query(CONTENT_REPORT_CLASS)
+    .equalTo('subjectKind', 'photo_post')
+    .equalTo('subjectId', photoPostId)
+    .equalTo('reporter', user)
+    .equalTo('status', 'open')
+    .first({ useMasterKey: true });
+  if (existing) {
+    return { ok: true, objectId: existing.id, duplicate: true };
+  }
+
+  const report = new Parse.Object(CONTENT_REPORT_CLASS);
+  report.set('subjectKind', 'photo_post');
+  report.set('subjectId', photoPostId);
+  report.set('reporter', user);
+  report.set('reason', reason);
+  report.set('status', 'open');
+  const author = post.get('author');
+  if (author && author.id) {
+    report.set('author', author);
+    report.set('authorId', author.id);
+  }
+  const acl = new Parse.ACL();
+  acl.setPublicReadAccess(false);
+  acl.setPublicWriteAccess(false);
+  acl.setReadAccess(user.id, true);
+  report.setACL(acl);
+  await report.save(null, { useMasterKey: true });
+  await notifyPlatformModeratorsOfReport(report.id);
+
+  return { ok: true, objectId: report.id };
+});
+
+async function assertPlatformModerator(user) {
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const fresh = await new Parse.Query(Parse.User).get(user.id, { useMasterKey: true });
+  if (fresh.get('platformModerator') !== true) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Somente moderadores da plataforma.');
+  }
+  return fresh;
+}
+
+async function listPlatformModeratorIds() {
+  const rows = await new Parse.Query(Parse.User)
+    .equalTo('platformModerator', true)
+    .select(['objectId'])
+    .limit(50)
+    .find({ useMasterKey: true });
+  return rows.map((row) => row.id).filter(Boolean);
+}
+
+async function notifyPlatformModeratorsOfReport(reportId) {
+  const ids = await listPlatformModeratorIds();
+  if (!ids.length) {
+    console.warn('reportPhotoPost: nenhum platformModerator marcado.');
+    return;
+  }
+  const title = 'Denúncia de foto';
+  const body = 'Há uma denúncia de foto para analisar.';
+  const actionRoute = '/moderation';
+  if (typeof createAppMessages === 'function') {
+    await createAppMessages(ids, {
+      kind: 'content_report',
+      title,
+      body,
+      relatedClass: 'ContentReport',
+      relatedId: reportId,
+      actionRoute,
+    });
+  }
+  if (typeof sendPushToUsers === 'function') {
+    await sendPushToUsers(
+      ids,
+      { title, alert: body, data: { actionRoute } },
+      { throwOnError: false }
+    );
+  }
+}
+
+function moderationPersonName(user) {
+  if (!user || !user.get) return '';
+  return (
+    String(user.get('apelido') || '').trim() ||
+    String(user.get('name') || '').trim() ||
+    String(user.get('username') || '').trim()
+  );
+}
+
+async function loadOpenPhotoReport(reportId) {
+  const report = await new Parse.Query(CONTENT_REPORT_CLASS).include('reporter').get(reportId, {
+    useMasterKey: true,
+  });
+  if (report.get('subjectKind') !== 'photo_post') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Denuncia nao e de foto.');
+  }
+  if (report.get('status') !== 'open') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Denuncia ja tratada.');
+  }
+  return report;
+}
+
+Parse.Cloud.define('getMyModerationAccess', async (request) => {
+  const user = request.user;
+  if (!user) {
+    return { ok: true, moderator: false };
+  }
+  const fresh = await new Parse.Query(Parse.User).get(user.id, { useMasterKey: true });
+  return { ok: true, moderator: fresh.get('platformModerator') === true };
+});
+
+Parse.Cloud.define('listOpenContentReports', async (request) => {
+  await assertPlatformModerator(request.user);
+  const reports = await new Parse.Query(CONTENT_REPORT_CLASS)
+    .equalTo('subjectKind', 'photo_post')
+    .equalTo('status', 'open')
+    .include('reporter')
+    .descending('createdAt')
+    .limit(40)
+    .find({ useMasterKey: true });
+  const items = [];
+  for (const report of reports) {
+    const photoPostId = String(report.get('subjectId') || '').trim();
+    let post = null;
+    if (photoPostId) {
+      try {
+        post = await new Parse.Query('PhotoPost').include('author').get(photoPostId, {
+          useMasterKey: true,
+        });
+      } catch {
+        post = null;
+      }
+    }
+    const author = post ? post.get('author') : null;
+    const reporter = report.get('reporter');
+    items.push({
+      reportId: report.id,
+      photoPostId,
+      createdAt: report.get('createdAt') ? report.get('createdAt').toISOString() : null,
+      imageUrl: post ? String(post.get('imageUrl') || '') : '',
+      caption: post ? String(post.get('caption') || '') : '',
+      authorId: author && author.id ? author.id : String(report.get('authorId') || ''),
+      authorName: post
+        ? String(post.get('authorName') || moderationPersonName(author) || '')
+        : '',
+      reporterName: moderationPersonName(reporter),
+      photoMissing: !post,
+    });
+  }
+  return { ok: true, reports: items };
+});
+
+Parse.Cloud.define('removeReportedPhoto', async (request) => {
+  await assertPlatformModerator(request.user);
+  const reportId = String(request.params.reportId || '').trim();
+  if (!reportId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a denuncia.');
+  }
+  const report = await loadOpenPhotoReport(reportId);
+  const photoPostId = String(report.get('subjectId') || '').trim();
+  if (photoPostId) {
+    try {
+      const post = await new Parse.Query('PhotoPost').get(photoPostId, { useMasterKey: true });
+      await post.destroy({ useMasterKey: true });
+    } catch (error) {
+      if (!(error && error.code === Parse.Error.OBJECT_NOT_FOUND)) throw error;
+    }
+  }
+  report.set('status', 'removed');
+  report.set('resolvedAt', new Date());
+  report.set('resolvedBy', request.user);
+  await report.save(null, { useMasterKey: true });
+  return { ok: true };
+});
+
+Parse.Cloud.define('dismissContentReport', async (request) => {
+  await assertPlatformModerator(request.user);
+  const reportId = String(request.params.reportId || '').trim();
+  if (!reportId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a denuncia.');
+  }
+  const report = await loadOpenPhotoReport(reportId);
+  report.set('status', 'dismissed');
+  report.set('resolvedAt', new Date());
+  report.set('resolvedBy', request.user);
+  await report.save(null, { useMasterKey: true });
+  return { ok: true };
+});
+
+Parse.Cloud.define('restrictReportedAuthor', async (request) => {
+  await assertPlatformModerator(request.user);
+  const reportId = String(request.params.reportId || '').trim();
+  if (!reportId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a denuncia.');
+  }
+  const report = await loadOpenPhotoReport(reportId);
+  let authorId = String(report.get('authorId') || '').trim();
+  if (!authorId) {
+    const photoPostId = String(report.get('subjectId') || '').trim();
+    if (photoPostId) {
+      const post = await new Parse.Query('PhotoPost').include('author').get(photoPostId, {
+        useMasterKey: true,
+      });
+      const author = post.get('author');
+      authorId = author && author.id ? author.id : '';
+    }
+  }
+  if (!authorId) {
+    throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'Autor da foto nao encontrado.');
+  }
+  const author = await new Parse.Query(Parse.User).get(authorId, { useMasterKey: true });
+  author.set('restricted', true);
+  await author.save(null, { useMasterKey: true });
+  return { ok: true, authorId };
+});
+
+Parse.Cloud.define('configureContentReportClassPermissions', async () => {
+  const clp = {
+    find: { requiresAuthentication: true },
+    get: { requiresAuthentication: true },
+    count: { requiresAuthentication: true },
+    create: {},
+    update: {},
+    delete: {},
+    addField: {},
+    protectedFields: { '*': [] },
+  };
+  const schema = new Parse.Schema(CONTENT_REPORT_CLASS);
+  schema.setCLP(clp);
+  await schema.update();
+  return { ok: true, message: 'CLP ContentReport atualizado.' };
 });

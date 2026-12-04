@@ -44,6 +44,8 @@ interface EventCreateFormDraft {
 export class EventCreatePage implements OnInit, OnDestroy {
 
   peladaId = '';
+  extraStartDates: string[] = [];
+  draftExtraDate = '';
 
   eventTypes: { value: EventType; label: string }[] = [];
 
@@ -309,6 +311,35 @@ export class EventCreatePage implements OnInit, OnDestroy {
 
 
     try {
+      if (this.extraStartDates.length && v.type !== 'team_match') {
+        const slots = this.buildSeriesSlots(startTime, endTime);
+        const series = await this.eventService.createSeries({
+          peladaId: this.peladaId,
+          name: v.name!,
+          type: v.type!,
+          startTime,
+          endTime,
+          address: v.address!,
+          locationComplement: v.locationComplement?.trim() || undefined,
+          participationFee: Number(v.participationFee ?? 0),
+          pixKey1: v.pixKey1?.trim() || undefined,
+          pixKey2: v.pixKey2?.trim() || undefined,
+          pixKey3: v.pixKey3?.trim() || undefined,
+          gateTicketControlEnabled: !!v.gateTicketControlEnabled,
+          slots,
+        });
+        await loading.dismiss();
+        const alert = await this.alertCtrl.create({
+          header: this.i18n.t('eventCreateForm.seriesCreatedHeader'),
+          message: this.i18n.t('eventCreateForm.seriesCreatedMessage', { count: series.count }),
+          buttons: [this.i18n.t('eventDetail.alert.ok')],
+        });
+        await alert.present();
+        this.wizardTour.completeStepById('pelada-admin-first-event');
+        clearFormDraft(EVENT_CREATE_FORM_DRAFT_KEY);
+        await this.router.navigate(['/pelada', this.peladaId], { replaceUrl: true });
+        return;
+      }
 
       const created = await this.eventService.create({
 
@@ -433,6 +464,49 @@ export class EventCreatePage implements OnInit, OnDestroy {
 
     return new Date(`${date}T${time}`);
 
+  }
+
+  addExtraDate(): void {
+    const date = this.draftExtraDate.trim();
+    const primary = String(this.form.get('startDate')?.value || '');
+    if (!date) return;
+    if (date === primary || this.extraStartDates.includes(date)) {
+      void this.showError(this.i18n.t('eventCreateForm.extraDateDuplicate'));
+      return;
+    }
+    if (this.extraStartDates.length >= 11) {
+      void this.showError(this.i18n.t('eventCreateForm.extraDateLimit'));
+      return;
+    }
+    this.extraStartDates = [...this.extraStartDates, date].sort();
+    this.draftExtraDate = '';
+    this.cdr.markForCheck();
+  }
+
+  removeExtraDate(date: string): void {
+    this.extraStartDates = this.extraStartDates.filter((item) => item !== date);
+    this.cdr.markForCheck();
+  }
+
+  private buildSeriesSlots(startTime: Date, endTime: Date): Array<{
+    startTime: Date;
+    endTime: Date;
+    registrationOpensAt: Date;
+    registrationClosesAt: Date;
+  }> {
+    const duration = endTime.getTime() - startTime.getTime();
+    const time = `${String(startTime.getHours()).padStart(2, '0')}:${String(startTime.getMinutes()).padStart(2, '0')}`;
+    const primary = `${startTime.getFullYear()}-${String(startTime.getMonth() + 1).padStart(2, '0')}-${String(startTime.getDate()).padStart(2, '0')}`;
+    const dates = [...new Set([primary, ...this.extraStartDates])].slice(0, 12);
+    return dates.map((date) => {
+      const slotStart = this.combineDateTime(date, time);
+      return {
+        startTime: slotStart,
+        endTime: new Date(slotStart.getTime() + duration),
+        registrationOpensAt: new Date(),
+        registrationClosesAt: slotStart,
+      };
+    });
   }
 
 

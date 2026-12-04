@@ -235,7 +235,7 @@ Inscreva no construtor, recarregue em `ionViewWillEnter`, `unsubscribe` em `ngOn
 | `06-gate-tickets.js` | Ingressos QR |
 | `07-mural.js` | Rankings, votos, CLP |
 | `08-scout-referee-performance.js` | Scout, sumula, palpites |
-| `09-events-registrations.js` | Inscricoes, chegada, convites, `createTeamMatch` / `listMyTeamMatches` |
+| `09-events-registrations.js` | Inscricoes, chegada, convites, `createTeamMatch` / `listMyTeamMatches`, serie `createPeladaEventSeries` / `deleteFutureRecurringPeladaEvents`, `cancelPeladaEvent`, `reschedulePeladaEvent` |
 | `10-pelada.js` | Socios, apresentacao perfil |
 | `11-profiles-search.js` | Busca perfis |
 | `12-event-media.js` | Radio, jornal, video (melhores momentos), engajamento |
@@ -244,7 +244,8 @@ Inscreva no construtor, recarregue em `ionViewWillEnter`, `unsubscribe` em `ngOn
 | `16-match-challenge.js` | Desafio/aceite (`MatchChallenge`), placar, remarcacao, `TeamMatchJoinRequest` (solicitar participacao), contratacao arbitro confronto (aprovacao adversario) |
 | `17-team-match-stats.js` | V/E/D e aproveitamento (usuario/time/presidente); `getMuralTeamMatchDashboard` |
 | `18-app-mailbox.js` | Caixa de mensagens (`AppMessage`): `createAppMessage(s)` ao lado dos pushes, `listAppMessages`, leitura e contagem de nao lidas |
-| `20-photo-posts.js` | Galerias `PhotoPost` (evento, atleta, time, lenda): `createPhotoPost`, `listPhotoPosts`, `deletePhotoPost` |
+| `20-photo-posts.js` | Galerias `PhotoPost` (evento, atleta, time, lenda): `createPhotoPost`, `listPhotoPosts`, `deletePhotoPost`, `setPhotoReaction`, `addPhotoComment`, `deletePhotoComment`. Reação e comentário no evento só para confirmados; nas outras galerias, usuário logado. Conta `restricted` não publica foto nem comentário. |
+| `21-content-discipline.js` | Denúncia `ContentReport` e fila do moderador (`platformModerator`): `listOpenContentReports`, `removeReportedPhoto`, `dismissContentReport`, `restrictReportedAuthor` |
 
 Apos deploy: rodar `configureMuralClassPermissions`, `configureMaterialClassPermissions`, `configureSupportRolesClassPermissions`, `configureEventMediaClassPermissions`, `configurePhotoPostClassPermissions` e `configureAppMailboxClassPermissions` no Back4App (CLP de `MuralVote`, classes de midia, `PhotoPost` e `AppMessage`: escrita so via Cloud).
 

@@ -15,7 +15,7 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
+<ion-content class="ion-padding cb-playful-ion-content">
   @if (loading) {
     <div class="ion-text-center ion-padding">
       <ion-spinner name="crescent"></ion-spinner>
@@ -27,10 +27,12 @@
     </ion-card>
   }
   @if (!loading && profile) {
+    <app-playful-page>
     <app-record-id-note [recordId]="teamId"></app-record-id-note>
     @if (wizardTeamJoin) {
       <ion-note class="ion-padding wizard-join-banner">{{ 'coach.wizard.teamJoinProfileBanner' | t }}</ion-note>
     }
+    <app-playful-card tone="times" class="ion-margin-bottom">
     <div class="team-identity">
       @if (profile['shieldImageUrl']) {
         <img class="team-shield" [src]="$any(profile['shieldImageUrl'])" [alt]="'' + profile['name']" />
@@ -48,6 +50,8 @@
     @if (profile['description']) {
       <p>{{ profile['description'] }}</p>
     }
+    </app-playful-card>
+    <app-playful-card tone="peladas" class="ion-margin-bottom">
     @if (
       profile['teamImageUrl'] || profile['imageUrl'] || profile['headquartersImageUrl'] || profile['presidentImageUrl']
     ) {
@@ -85,7 +89,6 @@
         }
       </div>
     }
-    <app-photo-gallery subjectKind="amateur_team" [subjectId]="teamId"></app-photo-gallery>
     <p>Fundação: {{ formatFoundedAt(profile['foundedAt']) }}</p>
     <p>Torcedores: {{ profile['fanCount'] ?? 0 }}</p>
     <p>Invicto há: {{ profile['unbeatenFor'] || '—' }}</p>
@@ -93,6 +96,9 @@
     <p>Local: {{ profile['homeVenue'] || '—' }}</p>
     <p>Media de idade: {{ profile['averageAge'] ?? '—' }}</p>
     <p>Elenco: {{ profile['rosterCount'] ?? 0 }} atletas</p>
+    </app-playful-card>
+    <app-photo-gallery subjectKind="amateur_team" [subjectId]="teamId"></app-photo-gallery>
+    <app-playful-card tone="confrontos" class="ion-margin-bottom">
     <div class="team-stats-heading">
       <h2>{{ 'team.stats.title' | t }}</h2>
       <app-help-balloon textKey="team.stats.help"></app-help-balloon>
@@ -125,6 +131,8 @@
         </p>
       }
     }
+    </app-playful-card>
+    <app-playful-card tone="users" class="ion-margin-bottom">
     <h2>Atletas</h2>
     @if (!$any(profile['athletes'])?.length) {
       <p>Nenhum atleta no elenco.</p>
@@ -150,12 +158,15 @@
         <span>{{ rateLabel(person.winRatePercent) }}</span>
       </div>
     }
+    </app-playful-card>
 
     @if ($any(profile['observations'])?.length) {
+      <app-playful-card tone="muted" class="ion-margin-bottom">
       <h2>Observacoes de sumula</h2>
       @for (obs of $any(profile['observations']); track obs.text) {
         <p>{{ obs.eventName }}: {{ obs.text }}</p>
       }
+      </app-playful-card>
     }
 
     @if (canRequestJoin) {
@@ -166,5 +177,6 @@
     @if (pendingJoin) {
       <ion-note class="ion-margin-top">{{ 'team.requestJoinPending' | t }}</ion-note>
     }
+    </app-playful-page>
   }
 </ion-content>

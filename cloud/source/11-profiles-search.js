@@ -173,6 +173,8 @@ Parse.Cloud.define('searchAthletes', async (request) => {
       }
     }
 
+    if (user.get('restricted')) continue;
+
     const userId = user.id;
     if (seen.has(userId)) continue;
 
@@ -234,7 +236,7 @@ Parse.Cloud.define('searchAthletes', async (request) => {
       .find({ useMasterKey: true });
 
     for (const user of matchingUsers) {
-      if (!user.id || seen.has(user.id)) continue;
+      if (!user.id || seen.has(user.id) || user.get('restricted')) continue;
       const athleteProfile = await new Parse.Query('AthleteProfile')
         .equalTo('user', user)
         .first({ useMasterKey: true });
@@ -469,6 +471,10 @@ Parse.Cloud.define('getAthletePublicProfile', async (request) => {
   const athleteProfile = await athleteQuery.first({ useMasterKey: true });
 
   if (!athleteProfile) {
+    return null;
+  }
+
+  if (user.get('restricted') && request.user.id !== user.id) {
     return null;
   }
 
@@ -1219,6 +1225,7 @@ async function homeDirectoryUsersFromMap(map, filterUserId) {
     const draft = map.get(userId);
     if (!draft) continue;
     const user = usersById.get(userId);
+    if (user && user.get('restricted')) continue;
     rows.push(serializeHomeDirectoryUser(draft, user));
   }
   return rows;
@@ -1239,11 +1246,12 @@ Parse.Cloud.define('listHomeDirectoryUsers', async (request) => {
   return rows.slice(0, HOME_DIRECTORY_MAX);
 });
 
-async function buildHomeDirectoryUserForId(userId) {
+async function buildHomeDirectoryUserForId(userId, viewerId) {
   const draft = homeDirectoryBlankUser(userId);
   let found = false;
   const usersById = await loadUsersForHomeDirectory([userId]);
   const user = usersById.get(userId);
+  if (user && user.get('restricted') && String(viewerId || '') !== String(userId)) return null;
   if (user) {
     found = true;
     homeDirectoryApplyUser(draft, user);
@@ -1278,7 +1286,7 @@ Parse.Cloud.define('getHomeDirectoryUser', async (request) => {
   if (!userId) {
     throw new Parse.Error(Parse.Error.INVALID_QUERY, 'userId obrigatorio.');
   }
-  return buildHomeDirectoryUserForId(userId);
+  return buildHomeDirectoryUserForId(userId, request.user.id);
 });
 
 function toProfileSearchResultFromUser(user, role) {
@@ -1304,7 +1312,7 @@ async function appendUsersByPrimaryRole(byUserId, role, search) {
     .limit(500)
     .find({ useMasterKey: true });
   for (const user of users) {
-    if (!user.id) continue;
+    if (!user.id || user.get('restricted')) continue;
     const entry = toProfileSearchResultFromUser(user, role);
     if (!matchesProfileSearchQuery(entry, search)) continue;
     const existing = byUserId.get(entry.userId);
@@ -1785,7 +1793,7 @@ Parse.Cloud.define('searchProfiles', async (request) => {
     const user = await new Parse.Query(Parse.User)
       .get(rawQuery, { useMasterKey: true })
       .catch(() => null);
-    if (user && user.id) {
+    if (user && user.id && !user.get('restricted')) {
       let entry = null;
       if (isProfessionalProfileRole(role)) {
         const userPtr = Parse.User.createWithoutData(user.id);
@@ -2017,8 +2025,29 @@ Parse.Cloud.define('searchProfiles', async (request) => {
     return a.displayName.localeCompare(b.displayName, 'pt-BR');
   });
 
-  return ranked.slice(0, resultCap);
+  const visible = await omitRestrictedProfileEntries(ranked);
+  return visible.slice(0, resultCap);
 });
+
+async function omitRestrictedProfileEntries(entries) {
+  const ids = [...new Set((entries || []).map((entry) => String(entry.userId || '')).filter(Boolean))];
+  if (!ids.length) return entries || [];
+  const restricted = new Set();
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const rows = await new Parse.Query(Parse.User)
+      .containedIn('objectId', chunk)
+      .equalTo('restricted', true)
+      .select(['objectId'])
+      .limit(chunk.length)
+      .find({ useMasterKey: true });
+    for (const row of rows) {
+      if (row.id) restricted.add(row.id);
+    }
+  }
+  if (!restricted.size) return entries;
+  return entries.filter((entry) => !restricted.has(String(entry.userId || '')));
+}
 
 async function loadDedicatedProfileRowForPublicRole(userId, role) {
   if (role !== 'fan' && role !== 'athlete') return null;
@@ -2082,6 +2111,10 @@ Parse.Cloud.define('getRolePublicProfile', async (request) => {
       dedicatedProfileRow,
     })
   ) {
+    return null;
+  }
+
+  if (user && user.get('restricted') && request.user.id !== user.id) {
     return null;
   }
 

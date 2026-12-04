@@ -94,13 +94,16 @@ CFBundleVersion = versionCode em .app-release-state.json na main (após push) + 
 | **2026-11-07** | 1.0.11 | 313→314 (CI) | Trilha **1.0.11 fechada** | altool **90062** + **90186** |
 | **2026-11-07** | **1.0.12** | **313** (repo) → **314** (CI) | Trilha fechada | — |
 | **2026-11-12** | **1.0.14** | 357 (CI) | Trilha **1.0.14 fechada** (90062/90186) | Validacao altool falhou; nao subiu |
-| **2026-11-12** | **1.0.15** | **356** (repo) → **357** (CI) | **Proximo `release-ipa` apos push** | Bump so marketing |
+| **2026-11-12** | **1.0.15** | **356** (repo) → **357** (CI) | Enviado | — |
+| **2026-11-25** | **1.0.17** | **419** | Trilha **1.0.17 fechada** | Nao enviar mais IPA `1.0.17` |
+| **2026-12-03** | **1.0.18** | **425** (repo) → **426** (CI) | **Proximo `release-ipa` apos push** | AAB Play **425** / `2026.12.03.0425` |
 
 ### Próximo build iOS (agents: leia antes de bump)
 
-- **Marketing no repo:** `1.0.15` (`package.json`)
-- **Trilha 1.0.14:** fechada/aprovada — nao enviar mais IPAs `1.0.14`
-- **`versionCode` commitado na main:** **356** — CI gera IPA **357** (validacao anterior nao concluiu upload)
+- **Marketing no repo:** `1.0.18` (`package.json`)
+- **Trilha 1.0.17:** fechada — nao enviar mais IPAs `1.0.17`
+- **`versionCode` commitado na main:** **425** — CI gera IPA **426** (`npm run build` soma +1 no runner)
+- **Android Play:** AAB `versionCode` **425**, label `2026.12.03.0425` (maior que **418**)
 - **Se 90062/90186 de novo:** bump **só** `package.json` patch, push, novo workflow
 
 ---

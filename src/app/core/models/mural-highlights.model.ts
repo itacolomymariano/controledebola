@@ -61,6 +61,9 @@ export interface MuralHighlights {
   melhorGoleiro: MuralAgeBandWinners;
   melhorGoleiroPelada?: MuralShowcaseEntry | null;
   melhorGoleiroConfronto?: MuralShowcaseEntry | null;
+  melhorHabilidoso: MuralAgeBandWinners;
+  melhorHabilidosoPelada?: MuralShowcaseEntry | null;
+  melhorHabilidosoConfronto?: MuralShowcaseEntry | null;
   timeMaisAmado?: MuralFavoriteTeamEntry | null;
   timeAmadorMaisAmado?: MuralFavoriteTeamEntry | null;
   atletaMaisAlto?: MuralShowcaseEntry | null;

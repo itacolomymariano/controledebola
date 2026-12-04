@@ -726,9 +726,9 @@
           <h2>{{ openedMessage.title }}</h2>
           <p class="message-meta">{{ messageCounterpartLine(openedMessage) }}</p>
           <p class="message-detail-body">{{ openedMessage.body }}</p>
-          @if (messageEventRoute(openedMessage)) {
+          @if (messageActionRoute(openedMessage)) {
             <ion-button expand="block" class="ion-margin-top" (click)="openMessageEvent()">
-              {{ 'inbox.viewEvent' | t }}
+              {{ messageActionLabel(openedMessage) }}
             </ion-button>
           }
         }

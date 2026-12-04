@@ -6,6 +6,7 @@ import { ActionSheetController, AlertController, MenuController, ToastController
 import Parse from 'parse';
 import { parseErrorMessage } from './core/utils/parse-error.util';
 import { AppInviteShareService } from './core/services/app-invite-share.service';
+import { ContentModerationService } from './core/services/content-moderation.service';
 import { AuthService } from './core/services/auth.service';
 import { DeepLinkService } from './core/services/deep-link.service';
 import { PushNotificationService } from './core/services/push-notification.service';
@@ -28,6 +29,7 @@ export class AppComponent implements OnInit {
   pushNotificationsEnabled = true;
   pushToggleBusy = false;
   inviteShareBusy = false;
+  platformModerator = false;
 
   constructor(
     private readonly pushNotificationService: PushNotificationService,
@@ -42,7 +44,8 @@ export class AppComponent implements OnInit {
     private readonly i18n: I18nService,
     private readonly appGuide: AppGuideService,
     private readonly wizardTour: WizardTourService,
-    private readonly biometric: BiometricUnlockService
+    private readonly biometric: BiometricUnlockService,
+    private readonly moderation: ContentModerationService
   ) {}
 
   ngOnInit(): void {
@@ -66,12 +69,18 @@ export class AppComponent implements OnInit {
   async onMenuWillOpen(): Promise<void> {
     if (!Parse.User.current()) {
       this.pushNotificationsEnabled = false;
+      this.platformModerator = false;
       return;
     }
     try {
       this.pushNotificationsEnabled = await this.pushNotificationService.isPushEnabledPreference();
     } catch {
       this.pushNotificationsEnabled = true;
+    }
+    try {
+      this.platformModerator = await this.moderation.isModerator();
+    } catch {
+      this.platformModerator = false;
     }
   }
 

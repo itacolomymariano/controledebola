@@ -36,7 +36,12 @@ export function muralRankingBadgeLabel(
   ];
   if (entry.voteCount > 0) {
     const avg = Number(entry.averageScore ?? entry.totalScore) || 0;
-    if (supportRoles.includes(role) || role === 'athlete' || role === 'goalkeeper') {
+    if (
+      supportRoles.includes(role) ||
+      role === 'athlete' ||
+      role === 'skilled_athlete' ||
+      role === 'goalkeeper'
+    ) {
       return avg.toFixed(1);
     }
   }

@@ -145,6 +145,35 @@
                 (ionInput)="onFieldChange()"
               ></ion-input>
             </ion-item>
+            @if (form.get('type')?.value !== 'team_match') {
+              <ion-item-divider>
+                <ion-label>{{ 'eventCreateForm.extraDatesLabel' | t }}</ion-label>
+              </ion-item-divider>
+              <ion-note color="medium" class="ion-padding-horizontal">
+                {{ 'eventCreateForm.extraDatesHint' | t }}
+              </ion-note>
+              <ion-item>
+                <ion-input
+                  class="form-label-wrap"
+                  type="date"
+                  [label]="'eventCreateForm.extraDateLabel' | t"
+                  labelPlacement="stacked"
+                  [value]="draftExtraDate"
+                  (ionInput)="draftExtraDate = $any($event).detail?.value || ''"
+                ></ion-input>
+                <ion-button slot="end" fill="clear" type="button" (click)="addExtraDate()">
+                  {{ 'eventCreateForm.addExtraDate' | t }}
+                </ion-button>
+              </ion-item>
+              @for (date of extraStartDates; track date) {
+                <ion-item>
+                  <ion-label>{{ date }}</ion-label>
+                  <ion-button slot="end" fill="clear" color="danger" type="button" (click)="removeExtraDate(date)">
+                    {{ 'eventCreateForm.removeExtraDate' | t }}
+                  </ion-button>
+                </ion-item>
+              }
+            }
           }
           @case ('location') {
             <app-address-form

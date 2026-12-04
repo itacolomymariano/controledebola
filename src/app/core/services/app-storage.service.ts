@@ -55,9 +55,11 @@ const SURFACE_KEY = 'app_surface';
 const COACH_HINT_PREFIX = 'coach_hint_dismissed_';
 const WIZARD_TOUR_OFFERED_KEY = 'wizard_tour_offered';
 const WIZARD_TOUR_DISMISSED_KEY = 'wizard_tour_dismissed';
+const WIZARD_LEGEND_PROMPT_DONE_KEY = 'wizard_tour_legend_prompt_done';
 const CONTRACT_INBOX_SEEN_PREFIX = 'contract_inbox_seen:';
 const REGISTER_DRAFT_KEY = 'register_draft_v1';
 const PROFILE_SETUP_DRAFT_KEY = 'profile_setup_draft_v1';
+const STORE_REVIEW_PROMPT_AT_KEY = 'store_review_prompt_at';
 
 @Injectable({ providedIn: 'root' })
 export class AppStorageService {
@@ -241,6 +243,18 @@ export class AppStorageService {
     await this.storage.set(this.wizardTourKey(WIZARD_TOUR_DISMISSED_KEY, userId), true);
   }
 
+  async isWizardLegendPromptDone(userId: string): Promise<boolean> {
+    if (!userId) return false;
+    await this.init();
+    return (await this.storage.get(this.wizardTourKey(WIZARD_LEGEND_PROMPT_DONE_KEY, userId))) === true;
+  }
+
+  async setWizardLegendPromptDone(userId: string): Promise<void> {
+    if (!userId) return;
+    await this.init();
+    await this.storage.set(this.wizardTourKey(WIZARD_LEGEND_PROMPT_DONE_KEY, userId), true);
+  }
+
   private wizardTourKey(prefix: string, userId: string): string {
     return `${prefix}:${userId}`;
   }
@@ -289,5 +303,16 @@ export class AppStorageService {
   async clearProfileSetupDraft(): Promise<void> {
     await this.init();
     await this.storage.remove(PROFILE_SETUP_DRAFT_KEY);
+  }
+
+  async getStoreReviewPromptAt(): Promise<number> {
+    await this.init();
+    const value = Number(await this.storage.get(STORE_REVIEW_PROMPT_AT_KEY));
+    return Number.isFinite(value) ? value : 0;
+  }
+
+  async setStoreReviewPromptAt(at: number): Promise<void> {
+    await this.init();
+    await this.storage.set(STORE_REVIEW_PROMPT_AT_KEY, at);
   }
 }

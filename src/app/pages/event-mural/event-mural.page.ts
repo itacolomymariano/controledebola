@@ -38,7 +38,7 @@ const EVENT_OTHER_TOP10_ROLES: MuralTargetRole[] = [
   'gandula',
 ];
 
-const EVENT_PRIMARY_TOP10_ROLES: MuralTargetRole[] = ['athlete', 'goalkeeper'];
+const EVENT_PRIMARY_TOP10_ROLES: MuralTargetRole[] = ['athlete', 'skilled_athlete', 'goalkeeper'];
 
 const EVENT_NOTAS_ROLES: MuralTargetRole[] = ['scout', 'masseur', 'kitman'];
 
@@ -46,6 +46,7 @@ export type EventMuralViewId =
   | 'root'
   | 'top10'
   | 'top10-athlete'
+  | 'top10-skilled-athlete'
   | 'top10-goalkeeper'
   | 'top10-other'
   | 'top10-role'
@@ -161,6 +162,8 @@ export class EventMuralPage implements OnInit, OnDestroy {
         return this.i18n.t('eventMural.hub.title');
       case 'top10-athlete':
         return this.i18n.t('eventMural.view.top10Athlete');
+      case 'top10-skilled-athlete':
+        return this.i18n.t('eventMural.view.top10SkilledAthlete');
       case 'top10-goalkeeper':
         return this.i18n.t('eventMural.view.top10Goalkeeper');
       case 'top10-other':
@@ -302,7 +305,15 @@ export class EventMuralPage implements OnInit, OnDestroy {
     } finally {
       this.loading = false;
       this.cdr.markForCheck();
+      this.scrollToEventPhotosIfAsked();
     }
+  }
+
+  private scrollToEventPhotosIfAsked(): void {
+    if (this.route.snapshot.fragment !== 'event-photos') return;
+    setTimeout(() => {
+      document.getElementById('event-photos')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 350);
   }
 
   private async loadShareContext(): Promise<void> {
@@ -382,7 +393,10 @@ export class EventMuralPage implements OnInit, OnDestroy {
     this.primaryRankingSections = buildMuralRankingDisplaySections(
       EVENT_PRIMARY_TOP10_ROLES,
       this.muralRankings,
-      (role) => this.muralRoleLabel(role)
+      (role) =>
+        role === 'skilled_athlete'
+          ? this.i18n.t('eventMural.view.top10SkilledAthlete')
+          : this.muralRoleLabel(role as never)
     );
     this.otherRankingSections = buildMuralRankingDisplaySections(
       EVENT_OTHER_TOP10_ROLES,

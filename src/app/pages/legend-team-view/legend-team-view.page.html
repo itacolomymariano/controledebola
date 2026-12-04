@@ -17,7 +17,7 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
+<ion-content class="ion-padding cb-playful-ion-content">
   @if (loading) {
     <div class="ion-text-center ion-padding">
       <ion-spinner name="crescent"></ion-spinner>
@@ -29,6 +29,7 @@
   }
 
   @if (!loading && team) {
+    <app-playful-page>
     <app-record-id-note [recordId]="team.id"></app-record-id-note>
     <div class="profile-header">
       @if (team.imageUrl) {
@@ -44,82 +45,80 @@
       </div>
     </div>
 
-    <ion-list lines="full">
+    <app-playful-card tone="times" class="ion-margin-bottom">
       @if (team.description) {
-        <ion-item>
-          <ion-label class="ion-text-wrap">
-            <h3>Historia</h3>
-            <p>{{ team.description }}</p>
-          </ion-label>
-        </ion-item>
+        <div class="legend-fact">
+          <h3>Historia</h3>
+          <p>{{ team.description }}</p>
+        </div>
       }
-      <ion-item>
-        <ion-label>
-          <h3>Fundacao</h3>
-          <p>{{ formatDate(team.foundedDate) }}</p>
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label>
-          <h3>Encerramento</h3>
-          <p>{{ formatDate(team.endedDate) }}</p>
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label class="ion-text-wrap">
-          <h3>{{ 'common.local' | t }}</h3>
-          <p>
-            {{ team.location?.state || '—' }} · {{ team.location?.city || '—' }} ·
-            {{ team.location?.neighborhood || '—' }}
-          </p>
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label>
-          <h3>Relacao de quem cadastrou</h3>
-          <p>{{ relationshipLabel(team.relationship) }}</p>
-        </ion-label>
-      </ion-item>
+      <div class="legend-fact">
+        <h3>Fundacao</h3>
+        <p>{{ formatDate(team.foundedDate) }}</p>
+      </div>
+      <div class="legend-fact">
+        <h3>Encerramento</h3>
+        <p>{{ formatDate(team.endedDate) }}</p>
+      </div>
+    </app-playful-card>
+
+    <app-playful-card tone="peladas" class="ion-margin-bottom">
+      <div class="legend-fact">
+        <h3>{{ 'common.local' | t }}</h3>
+        <p>
+          {{ team.location?.state || '—' }} · {{ team.location?.city || '—' }} ·
+          {{ team.location?.neighborhood || '—' }}
+        </p>
+      </div>
+      <div class="legend-fact">
+        <h3>Relacao de quem cadastrou</h3>
+        <p>{{ relationshipLabel(team.relationship) }}</p>
+      </div>
       @if (team.presidentName) {
-        <ion-item>
-          <ion-label>
-            <h3>Presidente</h3>
-            <p>{{ team.presidentName }}</p>
-          </ion-label>
-        </ion-item>
+        <div class="legend-fact">
+          <h3>Presidente</h3>
+          <p>{{ team.presidentName }}</p>
+        </div>
       }
-      @if (roster.length) {
-        <ion-list-header>
-          <ion-label>Atletas vinculados</ion-label>
-        </ion-list-header>
+    </app-playful-card>
+
+    @if (roster.length) {
+      <app-playful-card tone="users" class="ion-margin-bottom">
+        <h2 class="legend-card-title">Atletas vinculados</h2>
         @for (athlete of roster; track athlete.type + athlete.id) {
-          <ion-item button (click)="openAthlete(athlete)">
+          <button type="button" class="legend-roster-row" (click)="openAthlete(athlete)">
             <app-user-avatar
-              slot="start"
               [avatarUrl]="athlete.imageUrl"
               [alt]="athlete.apelido"
               size="sm"
               [zoomable]="true"
             ></app-user-avatar>
-            <ion-label>
-              <h3>{{ athlete.apelido }}</h3>
-              <p>{{ ageLabel(athlete) }}</p>
-            </ion-label>
-          </ion-item>
+            <span>
+              <strong>{{ athlete.apelido }}</strong>
+              <small>{{ ageLabel(athlete) }}</small>
+            </span>
+          </button>
         }
-      }
-      @if (team.registeredByName) {
-        <ion-item>
-          <ion-label>
-            <h3>Cadastrado por</h3>
-            <p>{{ team.registeredByName }}</p>
-          </ion-label>
-        </ion-item>
-      }
-    </ion-list>
+      </app-playful-card>
+    }
+
+    @if (team.registeredByName) {
+      <app-playful-card tone="muted" class="ion-margin-bottom">
+        <div class="legend-fact">
+          <h3>Cadastrado por</h3>
+          <p>{{ team.registeredByName }}</p>
+        </div>
+      </app-playful-card>
+    }
 
     @if (team.id) {
       <app-photo-gallery subjectKind="legend_team" [subjectId]="team.id"></app-photo-gallery>
+    }
+
+    @if (wizardJoin && (canRequestJoin || pendingJoin)) {
+      <ion-note color="primary" class="ion-margin-top">
+        {{ 'coach.wizard.legendInactiveJoinBanner' | t }}
+      </ion-note>
     }
 
     @if (canRequestJoin || pendingJoin) {
@@ -132,5 +131,6 @@
         {{ pendingJoin ? 'Solicitacao pendente' : 'Solicitar participacao' }}
       </ion-button>
     }
+    </app-playful-page>
   }
 </ion-content>

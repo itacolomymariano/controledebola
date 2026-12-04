@@ -264,6 +264,8 @@ Nao e o BiometricPrompt nativo: o app guarda e-mail/celular + senha no Ionic Sto
 
 `WizardTourService` + overlay `app-wizard-tour`. Sequencia Seguir / Pular / Fechar. Flags `wizard_tour_*` no storage local sao **por usuario** (`:userId`), nao do aparelho. Abre sozinho so no primeiro uso daquela conta sem registros alem do perfil (pelada, socio, inscricao ou time). Menu **Usar o Wizard** reabre a qualquer momento.
 
+No primeiro uso, depois do perfil de atleta (quando esse passo existe) e antes do papel de pelada ou de time ativo, o tour pergunta se a pessoa foi dono/presidente ou jogou em um time amador que nao esta mais em atividade. Sim abre `/legends?wizard=legendTeam` (busca; nome exato pede participacao em `/legends/team/:id?wizard=legendJoin`; termo ausente cadastra em `/legends/team/new` com vinculo `presidente` ou `ex_atleta`). Nao nas duas abre o cadastro de atleta lenda. A flag `wizard_tour_legend_prompt_done:userId` evita repetir o bloco. Concluir o pedido ou salvar o cadastro avanca o tour; nao encerra o restante.
+
 ### Cadastro (anti-bot)
 
 Cloud `prepareSignupChallenge` + campos honeypot no formulario (`register.page.ts`). Fallback local se Cloud indisponivel.
@@ -355,14 +357,14 @@ erDiagram
 
 | Classe | Proposito | Campos-chave |
 |--------|-----------|--------------|
-| `_User` | Conta | username, email, phone, apelido, address, avatarUrl, primaryRole |
+| `_User` | Conta | username, email, phone, apelido, address, avatarUrl, primaryRole, `restricted` (some das listas publicas e do mural app) |
 | `SignupChallenge` | Captcha cadastro | expectedAnswer, expiresAt |
 
 #### Pelada e financas
 
 | Classe | Proposito | Campos-chave |
 |--------|-----------|--------------|
-| `Pelada` | Grupo/clube | name, sport, admin→User, address, monthlyFee, maxAthletesPerEvent, statsConflictSource |
+| `Pelada` | Grupo/clube | name, sport, admin→User, address, monthlyFee, maxAthletesPerEvent, statsConflictSource, `restricted` |
 | `PeladaMembership` | Vinculo socio | pelada, user, status (active/pending/inactive), role |
 | `PeladaMembershipFee` | Mensalidade | membership, referenceMonth, amount, paymentConfirmed |
 | `PeladaCashEntry` | Caixa | pelada, date, type (in/out), amount, refereeInvitationId |
@@ -374,8 +376,8 @@ erDiagram
 
 | Classe | Proposito | Campos-chave |
 |--------|-----------|--------------|
-| `Event` | Sessao/jogo | pelada, admin, type, startTime/endTime, registrationOpensAt/ClosesAt, participationFee, gateTicketControlEnabled, maxAthletesPerEvent, voting/sumula/scout windows |
-| `EventRegistration` | Participante | event, user, role, apelido, paymentConfirmed, paymentExempt, **isEffectivelyConfirmed**, arrivalOrder, gateTicketToken, profilePresentationStatus |
+| `Event` | Sessao/jogo | pelada, admin, type, startTime/endTime, registrationOpensAt/ClosesAt, participationFee, gateTicketControlEnabled, maxAthletesPerEvent, voting/sumula/scout windows, `cancelledAt`, `recurrenceGroupId` |
+| `EventRegistration` | Participante | event, user, role, apelido, paymentConfirmed, paymentExempt, **isEffectivelyConfirmed**, arrivalOrder, gateTicketToken, profilePresentationStatus. O mesmo usuário pode ter uma inscrição por papel no evento. O apelido não pode repetir o de outro participante (anônimo conta como outra pessoa); o próprio usuário em outro papel não gera essa crítica (`assertEventRegistrationApelidoAndRole`). |
 | `RefereeInvitation` | Convite contratacao | event, invitedUser, role, status, offeredAmount, responseDeadline, presenceConfirmed, paymentReleased |
 | `EventPerformance` | Stats por atleta/evento | goals, assists, saves, cards, scout*/referee* overlap fields |
 | `FanPrediction` | Palpite | event, user, topScorer, scores, cards |
@@ -396,6 +398,10 @@ Cloud de apoio: `cloud/source/14-support-roles.js` (`submitFanCheckIn`, `saveCoa
 | `EventMediaView` | Visualizacao unica por usuario | event, category, viewer |
 | `EventMediaReaction` | Curtida estilo Facebook | event, eventId, category, user, reaction; opcional `commentId` |
 | `EventMediaComment` | Comentarios e respostas | event, category, user, text, parentCommentId? |
+| `PhotoPost` | Foto publicada na galeria | subjectKind, subjectId, imageUrl, caption, author, authorName, createdAt |
+| `PhotoReaction` | Uma reação por usuário na foto | photoPostId, userId, reaction (like/gol/garra/risada) |
+| `PhotoComment` | Comentário na foto (até 280) | photoPostId, author, authorName, text, createdAt |
+| `ContentReport` | Denúncia de foto. Aberta só para moderadores (`_User.platformModerator`, Master Key). Status `open`, `removed` ou `dismissed` | subjectKind photo_post, subjectId, reporter, authorId, status |
 
 #### Perfis
 
@@ -532,7 +538,7 @@ flowchart LR
 | Trigger | Classe | Efeito |
 |---------|--------|--------|
 | `beforeSave` | `Parse.User` | Anti-bot no cadastro; bloqueia campos `passwordReset*` sem master key |
-| `beforeSave` | `EventRegistration` | Apresentacao de perfil pendente |
+| `beforeSave` | `EventRegistration` | Apelido unico entre participantes; um papel por usuario; apresentacao de perfil pendente |
 | `afterSave` | `Event` | Push novo evento (create = sem `original`); remarcacao/cancelamento; auto-emissao ingressos |
 | `afterSave` | `EventRegistration` | Push apresentacao perfil; auto-emissao ingresso |
 | `afterSave` | `RefereeInvitation` | Push convite e resposta de contratacao |
@@ -658,7 +664,14 @@ flowchart TD
   eventDay --> media["Narrador/Jornalista publicam"]
   eventDay --> finished["Admin marca isFinished"]
   finished --> mural["Mural/rankings atualizados"]
+  eventSaved --> series["Datas extras: createPeladaEventSeries"]
+  eventSaved --> cancel["cancelPeladaEvent antes do inicio"]
+  eventSaved --> postpone["reschedulePeladaEvent"]
+  cancel --> mural
+  postpone --> eventSaved
 ```
+
+Admin da pelada pode criar ate 12 datas iguais em local e horario (`recurrenceGroupId`) e apagar as que ainda nao comecaram, sem pagamento confirmado nem ingresso usado (`deleteFutureRecurringPeladaEvents`). Cancelar grava `cancelledAt` + `isFinished` e o `afterSave` avisa os confirmados. Prorrogar desloca inicio, fim e janelas. Pelada `restricted` sai da lista publica (admin e socio ativo continuam vendo) e do mural de escopo `app`. Usuario `restricted` sai das listas e do mesmo mural.
 
 **Paginas envolvidas:** `event-create`, `event-detail`, `event-register`, `event-team-split`, `event-scout-apontamento`, `event-sumula`, `event-predictions`, `event-mural`, `event-narrator-radio`, `event-journalist-journal`, `event-cameraman-coverage`, `event-mural-media` (radio/jornal/video), `event-gate-scan`, `event-gate-entries`.
 
@@ -734,6 +747,8 @@ flowchart LR
 **Mural do evento (UX):** palpites e TOP 10 de perfis de apoio ficam atras dos botoes "Ver melhores palpites" e "Outros TOP 10...". Perfis de apoio no mural da pelada/app usam media das notas por evento (media de cada evento / qtd de eventos com nota).
 
 Contagens de notas e agregados deduplicam por `voterId` (usuario Parse), nao por perfil.
+
+**Mural do app (escopo `app`):** performances, votos, destaques, ranking de peladas e confrontos ignoram pelada `restricted`, usuario `restricted` e evento com `cancelledAt`. Os murais da pelada e do evento nao aplicam esse corte.
 
 ---
 

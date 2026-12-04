@@ -44,7 +44,10 @@ import { EVENT_REGISTRATION_ROLES, ProfileRole } from '../../core/models/profile
 import { localizedProfileRoleLabel } from '../../core/utils/profile-role-i18n.util';
 
 import { MuralService } from '../../core/services/mural.service';
-import { eventRegistrationVoteMuralRole } from '../../core/utils/mural-role.util';
+import {
+  eventRegistrationVoteMuralRole,
+  isLineAthleteForSkillVote,
+} from '../../core/utils/mural-role.util';
 import { parseErrorMessage } from '../../core/utils/parse-error.util';
 import { I18nService } from '../../core/services/i18n.service';
 import { normalizeSearchText } from '../../core/utils/search-text.util';
@@ -131,6 +134,8 @@ export class EventDetailPage implements OnDestroy {
   private localeSub?: Subscription;
 
   registration: EventRegistration | null = null;
+  myRegistrations: EventRegistration[] = [];
+  private athleteRegistrationFull = false;
 
   participants: EventRegistrationListItem[] = [];
   confirmedParticipants: EventRegistrationListItem[] = [];
@@ -140,6 +145,7 @@ export class EventDetailPage implements OnDestroy {
   loading = true;
 
   isAdmin = false;
+  peladaScheduleBusy = false;
 
   cancelling = false;
 
@@ -303,6 +309,7 @@ export class EventDetailPage implements OnDestroy {
   hiringPanels!: QueryList<EventRoleHiringPanelComponent>;
 
   voteScores: Record<string, number> = {};
+  skillVoteScores: Record<string, number> = {};
   participantSearch = '';
 
   voteScoreOptions = Array.from({ length: 11 }, (_, index) => index);
@@ -595,6 +602,30 @@ export class EventDetailPage implements OnDestroy {
         icon: 'newspaper-outline',
         visible: true,
       },
+      {
+        id: 'event-photos',
+        label: this.t('eventDetail.actions.photos'),
+        icon: 'images-outline',
+        visible: this.hasAnyConfirmedRegistration,
+      },
+      {
+        id: 'cancel-event',
+        label: this.t('eventDetail.actions.cancelEvent'),
+        icon: 'close-circle-outline',
+        visible: this.canManagePeladaSchedule,
+      },
+      {
+        id: 'postpone-event',
+        label: this.t('eventDetail.actions.postponeEvent'),
+        icon: 'calendar-outline',
+        visible: this.canManagePeladaSchedule,
+      },
+      {
+        id: 'delete-recurring',
+        label: this.t('eventDetail.actions.deleteRecurring'),
+        icon: 'trash-outline',
+        visible: this.canManagePeladaSchedule && !!this.event?.recurrenceGroupId,
+      },
     ]);
 
     this.userActionTileRows = this.buildActionTileRows([
@@ -720,6 +751,12 @@ export class EventDetailPage implements OnDestroy {
         icon: 'newspaper-outline',
         visible: true,
       },
+      {
+        id: 'event-photos',
+        label: this.t('eventDetail.actions.photos'),
+        icon: 'images-outline',
+        visible: this.hasAnyConfirmedRegistration,
+      },
     ]);
 
     this.gateActionTileRows = this.buildActionTileRows([
@@ -807,8 +844,39 @@ export class EventDetailPage implements OnDestroy {
     return !!this.event?.gateTicketControlEnabled;
   }
 
+  private applyMyRegistrations(rows: EventRegistration[]): void {
+    this.myRegistrations = rows;
+    this.registration = rows[0] ?? null;
+  }
+
+  private hasRole(role: ProfileRole): boolean {
+    return this.myRegistrations.some((item) => item.role === role);
+  }
+
+  private hasConfirmedRole(role: ProfileRole): boolean {
+    return this.myRegistrations.some((item) => item.role === role && item.isEffectivelyConfirmed);
+  }
+
+  private get hasAnyConfirmedRegistration(): boolean {
+    return this.myRegistrations.some((item) => item.isEffectivelyConfirmed);
+  }
+
+  private get hasSelfServeRoleAvailable(): boolean {
+    if (!this.event) return false;
+    const taken = new Set(this.myRegistrations.map((item) => item.role));
+    let roles = EVENT_REGISTRATION_ROLES.filter((role) => role !== 'referee');
+    if (this.event.type === 'team_match' || this.athleteRegistrationFull) {
+      roles = roles.filter((role) => role !== 'athlete');
+    }
+    return roles.some((role) => !taken.has(role));
+  }
+
+  private ownsRegistration(objectId: string): boolean {
+    return this.myRegistrations.some((item) => item.objectId === objectId);
+  }
+
   get isGatekeeper(): boolean {
-    return this.registration?.role === 'gatekeeper' && !!this.registration?.isEffectivelyConfirmed;
+    return this.hasConfirmedRole('gatekeeper');
   }
 
   get canManageGateTools(): boolean {
@@ -826,49 +894,29 @@ export class EventDetailPage implements OnDestroy {
   }
 
   get canViewMyGateTicket(): boolean {
-    if (!this.registration || !this.gateTicketControlEnabled) {
+    if (!this.myRegistrations.length || !this.gateTicketControlEnabled) {
       return false;
     }
-    if (this.registration.role === 'gatekeeper' && this.registration.isEffectivelyConfirmed) {
-      return false;
-    }
-    return true;
+    const onlyConfirmedGatekeeper = this.myRegistrations.every(
+      (item) => item.role === 'gatekeeper' && item.isEffectivelyConfirmed
+    );
+    return !onlyConfirmedGatekeeper;
   }
 
   get canAccessNarratorRadio(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'narrator' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('narrator') && this.event);
   }
 
   get canAccessJournalistJournal(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'journalist' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('journalist') && this.event);
   }
 
   get canAccessCameramanCoverage(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'cameraman' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('cameraman') && this.event);
   }
 
   get canAccessGandulaDuty(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'gandula' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('gandula') && this.event);
   }
 
   get canNotifyConfirmedParticipants(): boolean {
@@ -876,14 +924,11 @@ export class EventDetailPage implements OnDestroy {
   }
 
   get canShowEventVoting(): boolean {
-    return !!(
-      this.registration?.isEffectivelyConfirmed &&
-      this.votingTargets.length > 0
-    );
+    return !!(this.hasAnyConfirmedRegistration && this.votingTargets.length > 0);
   }
 
   get canShowUserParticipantsButton(): boolean {
-    return !this.isAdmin && (!!this.registration || this.confirmedParticipants.length > 0);
+    return !this.isAdmin && (this.myRegistrations.length > 0 || this.confirmedParticipants.length > 0);
   }
 
   get canShowConvocationPanel(): boolean {
@@ -910,39 +955,19 @@ export class EventDetailPage implements OnDestroy {
   }
 
   get canAccessFanCheckIn(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'fan' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('fan') && this.event);
   }
 
   get canAccessCoachBoard(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'coach' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('coach') && this.event);
   }
 
   get canAccessPhysicalTrainer(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'physical_trainer' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('physical_trainer') && this.event);
   }
 
   get canAccessMasseurTreatments(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'masseur' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('masseur') && this.event);
   }
 
   get canSeparateTeams(): boolean {
@@ -969,9 +994,7 @@ export class EventDetailPage implements OnDestroy {
 
   get canEditScoutApontamento(): boolean {
     return !!(
-      this.registration &&
-      this.registration.role === 'scout' &&
-      this.registration.isEffectivelyConfirmed &&
+      this.hasConfirmedRole('scout') &&
       this.event &&
       isScoutApontamentoEditOpen(this.event)
     );
@@ -993,12 +1016,7 @@ export class EventDetailPage implements OnDestroy {
   }
 
   get canAccessRefereeSumula(): boolean {
-    return !!(
-      this.registration &&
-      this.registration.role === 'referee' &&
-      this.registration.isEffectivelyConfirmed &&
-      this.event
-    );
+    return !!(this.hasConfirmedRole('referee') && this.event);
   }
 
   get canViewRefereeSumula(): boolean {
@@ -1010,13 +1028,12 @@ export class EventDetailPage implements OnDestroy {
     if (!this.event) return this.t('eventDetail.actions.sumula.edit');
     if (this.event.isFinished) return this.t('eventDetail.actions.sumula.view');
     if (
-      this.registration?.role === 'referee' &&
-      this.registration.isEffectivelyConfirmed &&
+      this.hasConfirmedRole('referee') &&
       isSumulaEditOpen(this.event)
     ) {
       return this.t('eventDetail.actions.sumula.edit');
     }
-    if (this.registration?.role === 'referee') {
+    if (this.hasRole('referee')) {
       return this.t('eventDetail.actions.sumula.edit');
     }
     return this.t('eventDetail.actions.sumula.view');
@@ -1025,15 +1042,21 @@ export class EventDetailPage implements OnDestroy {
   get canVote(): boolean {
     return !!(
       this.event &&
-      this.registration?.isEffectivelyConfirmed &&
+      this.hasAnyConfirmedRegistration &&
       isVotingOpen(this.event) &&
       !this.votesSubmitted
     );
   }
 
   get muralScoreTenRemaining(): number {
-    const tens = Object.values(this.voteScores).filter((score) => Number(score) === 10).length;
+    const tens = [...Object.values(this.voteScores), ...Object.values(this.skillVoteScores)].filter(
+      (score) => Number(score) === 10
+    ).length;
     return Math.max(0, this.muralMaxScoreTenPerEvent - tens);
+  }
+
+  get skillVotingTargets(): EventRegistrationListItem[] {
+    return this.votingTargets.filter((p) => isLineAthleteForSkillVote(p.role, p.primaryPosition));
   }
 
   get votingStatusLabel(): string {
@@ -1089,6 +1112,17 @@ export class EventDetailPage implements OnDestroy {
   openMural(): void {
     if (!this.event) return;
     void this.router.navigate(['/event', this.event.objectId, 'mural']);
+  }
+
+  openEventPhotos(): void {
+    if (!this.event || !this.hasAnyConfirmedRegistration) return;
+    void this.router.navigate(['/event', this.event.objectId, 'mural'], { fragment: 'event-photos' });
+  }
+
+  get canManagePeladaSchedule(): boolean {
+    if (!this.event || !this.isAdmin || this.event.type === 'team_match') return false;
+    if (this.event.isFinished || this.event.cancelledAt) return false;
+    return this.event.startTime.getTime() > Date.now();
   }
 
   openScoutApontamento(): void {
@@ -1198,7 +1232,7 @@ export class EventDetailPage implements OnDestroy {
 
   get showTeamMatchParticipateCta(): boolean {
     if (!this.event || this.event.type !== 'team_match') return false;
-    if (this.loading || this.registration || this.event.isReadOnly || this.event.isFinished) {
+    if (this.loading || this.hasRole('athlete') || this.event.isReadOnly || this.event.isFinished) {
       return false;
     }
     if (!this.registrationsOpen) return false;
@@ -1207,10 +1241,16 @@ export class EventDetailPage implements OnDestroy {
   }
 
   get showStandardParticipateCta(): boolean {
-    if (!this.event || this.loading || this.registration || this.event.isReadOnly) return false;
+    if (!this.event || this.loading || this.event.isReadOnly) return false;
     if (!this.registrationsOpen || this.event.isFinished) return false;
-    if (this.event.type === 'team_match') return false;
+    if (!this.hasSelfServeRoleAvailable) return false;
+    if (this.event.type === 'team_match' && this.showTeamMatchParticipateCta) return false;
     return true;
+  }
+
+  openEventRegister(): void {
+    if (!this.event || this.event.isReadOnly || !this.registrationsOpen) return;
+    void this.router.navigate(['/event', this.event.objectId, 'register']);
   }
 
   participate(): void {
@@ -1367,7 +1407,7 @@ export class EventDetailPage implements OnDestroy {
     try {
       await this.gateTicketService.issueTicket(this.event.objectId, participant.objectId);
       this.participants = await this.registrationService.listForEvent(this.event.objectId);
-      if (this.registration?.objectId === participant.objectId) {
+      if (this.ownsRegistration(participant.objectId)) {
         await this.loadMyGateTicket();
       }
       await this.showSuccess(
@@ -1389,7 +1429,7 @@ export class EventDetailPage implements OnDestroy {
     try {
       await this.gateTicketService.cancelTicket(this.event.objectId, participant.objectId);
       this.participants = await this.registrationService.listForEvent(this.event.objectId);
-      if (this.registration?.objectId === participant.objectId) {
+      if (this.ownsRegistration(participant.objectId)) {
         this.myGateTicket = null;
       }
     } catch (error: unknown) {
@@ -1431,7 +1471,7 @@ export class EventDetailPage implements OnDestroy {
   }
 
   get isEventKitman(): boolean {
-    return this.registration?.role === 'kitman';
+    return this.hasConfirmedRole('kitman');
   }
 
   closeParticipantsPanel(): void {
@@ -1820,6 +1860,18 @@ export class EventDetailPage implements OnDestroy {
       case 'mural':
         this.openMural();
         break;
+      case 'event-photos':
+        this.openEventPhotos();
+        break;
+      case 'cancel-event':
+        void this.promptCancelPeladaEvent();
+        break;
+      case 'postpone-event':
+        void this.promptPostponePeladaEvent();
+        break;
+      case 'delete-recurring':
+        void this.promptDeleteRecurringPeladaEvents();
+        break;
     }
   }
 
@@ -1882,6 +1934,9 @@ export class EventDetailPage implements OnDestroy {
       case 'mural':
         this.openMural();
         break;
+      case 'event-photos':
+        this.openEventPhotos();
+        break;
     }
   }
 
@@ -1935,7 +1990,7 @@ export class EventDetailPage implements OnDestroy {
 
   async viewMyGateTicket(): Promise<void> {
     if (!this.event) return;
-    if (!this.registration) {
+    if (!this.myRegistrations.length) {
       await this.showInfo(this.t('eventDetail.toast.notRegisteredForTicket'));
       return;
     }
@@ -2050,6 +2105,170 @@ export class EventDetailPage implements OnDestroy {
     } finally {
       this.sendingParticipantNotification = false;
       await loading.dismiss();
+      this.cdr.markForCheck();
+    }
+  }
+
+  async promptCancelPeladaEvent(): Promise<void> {
+    if (!this.event || !this.canManagePeladaSchedule || this.peladaScheduleBusy) return;
+    const alert = await this.alertCtrl.create({
+      header: this.t('eventDetail.schedule.cancelHeader'),
+      message: this.t('eventDetail.schedule.cancelMessage'),
+      inputs: [
+        {
+          name: 'reason',
+          type: 'textarea',
+          placeholder: this.t('eventDetail.schedule.reasonPlaceholder'),
+        },
+      ],
+      buttons: [
+        { text: this.t('eventDetail.alert.back'), role: 'cancel' },
+        {
+          text: this.t('eventDetail.schedule.cancelConfirm'),
+          role: 'destructive',
+          handler: (data) => {
+            void this.confirmCancelPeladaEvent(String(data?.reason || ''));
+            return false;
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  async promptPostponePeladaEvent(): Promise<void> {
+    if (!this.event || !this.canManagePeladaSchedule || this.peladaScheduleBusy) return;
+    const alert = await this.alertCtrl.create({
+      header: this.t('eventDetail.schedule.postponeHeader'),
+      message: this.t('eventDetail.schedule.postponeMessage'),
+      inputs: [
+        {
+          name: 'startDate',
+          type: 'date',
+          value: this.toDateInput(this.event.startTime),
+        },
+        {
+          name: 'startTime',
+          type: 'time',
+          value: this.toTimeInput(this.event.startTime),
+        },
+        {
+          name: 'reason',
+          type: 'textarea',
+          placeholder: this.t('eventDetail.schedule.reasonPlaceholder'),
+        },
+      ],
+      buttons: [
+        { text: this.t('eventDetail.alert.back'), role: 'cancel' },
+        {
+          text: this.t('eventDetail.schedule.postponeConfirm'),
+          handler: (data) => {
+            void this.confirmPostponePeladaEvent(
+              String(data?.startDate || ''),
+              String(data?.startTime || ''),
+              String(data?.reason || '')
+            );
+            return false;
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  async promptDeleteRecurringPeladaEvents(): Promise<void> {
+    if (!this.event?.recurrenceGroupId || !this.canManagePeladaSchedule || this.peladaScheduleBusy) return;
+    const alert = await this.alertCtrl.create({
+      header: this.t('eventDetail.schedule.deleteHeader'),
+      message: this.t('eventDetail.schedule.deleteMessage'),
+      buttons: [
+        { text: this.t('eventDetail.alert.back'), role: 'cancel' },
+        {
+          text: this.t('eventDetail.schedule.deleteConfirm'),
+          role: 'destructive',
+          handler: () => {
+            void this.confirmDeleteRecurringPeladaEvents();
+            return false;
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  private async confirmCancelPeladaEvent(reason: string): Promise<void> {
+    if (!this.event) return;
+    this.peladaScheduleBusy = true;
+    const loading = await this.loadingCtrl.create({ message: this.t('eventDetail.schedule.working') });
+    await loading.present();
+    try {
+      await this.eventService.cancelPeladaEvent(this.event.objectId, reason);
+      await loading.dismiss();
+      await this.showSuccess(this.t('eventDetail.toast.eventCancelled'));
+      await this.load();
+    } catch (error: unknown) {
+      await loading.dismiss();
+      await this.showError(parseErrorMessage(error));
+    } finally {
+      this.peladaScheduleBusy = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  private async confirmPostponePeladaEvent(date: string, time: string, reason: string): Promise<void> {
+    if (!this.event || !date || !time) {
+      await this.showError(this.t('eventDetail.schedule.postponeMissing'));
+      return;
+    }
+    const start = new Date(`${date}T${time}`);
+    if (Number.isNaN(start.getTime())) {
+      await this.showError(this.t('eventDetail.schedule.postponeMissing'));
+      return;
+    }
+    this.peladaScheduleBusy = true;
+    const loading = await this.loadingCtrl.create({ message: this.t('eventDetail.schedule.working') });
+    await loading.present();
+    try {
+      await this.eventService.reschedulePeladaEvent(this.event.objectId, start, reason);
+      await loading.dismiss();
+      await this.showSuccess(this.t('eventDetail.toast.eventPostponed'));
+      await this.load();
+    } catch (error: unknown) {
+      await loading.dismiss();
+      await this.showError(parseErrorMessage(error));
+    } finally {
+      this.peladaScheduleBusy = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  private async confirmDeleteRecurringPeladaEvents(): Promise<void> {
+    if (!this.event) return;
+    this.peladaScheduleBusy = true;
+    const loading = await this.loadingCtrl.create({ message: this.t('eventDetail.schedule.working') });
+    await loading.present();
+    try {
+      const result = await this.eventService.deleteFutureRecurringPeladaEvents(this.event.objectId);
+      await loading.dismiss();
+      const blocked = result.blocked.map((item) => `${item.name}: ${item.reason}`).join('\n');
+      await this.showSuccess(
+        blocked
+          ? this.t('eventDetail.toast.recurringPartial', {
+              deleted: result.deletedIds.length,
+              blocked,
+            })
+          : this.t('eventDetail.toast.recurringDeleted', { deleted: result.deletedIds.length })
+      );
+      if (result.deletedIds.includes(this.event.objectId)) {
+        this.goBack();
+      } else {
+        await this.load();
+      }
+    } catch (error: unknown) {
+      await loading.dismiss();
+      await this.showError(parseErrorMessage(error));
+    } finally {
+      this.peladaScheduleBusy = false;
       this.cdr.markForCheck();
     }
   }
@@ -2552,7 +2771,7 @@ export class EventDetailPage implements OnDestroy {
         if (this.isAdmin) {
           this.participants = await this.registrationService.listForEvent(this.event.objectId);
         }
-        if (this.registration?.isEffectivelyConfirmed) {
+        if (this.hasAnyConfirmedRegistration) {
           await this.loadMyGateTicket();
         }
       }
@@ -2645,15 +2864,19 @@ export class EventDetailPage implements OnDestroy {
     const entries = this.votingTargets.filter(
       (participant) => this.voteScores[participant.objectId] != null
     );
+    const skillEntries = this.skillVotingTargets.filter(
+      (participant) => this.skillVoteScores[participant.objectId] != null
+    );
 
-    if (!entries.length) {
+    if (!entries.length && !skillEntries.length) {
       await this.showError(this.t('eventDetail.toast.votingScoreRequired'));
       return;
     }
 
-    const tensCount = entries.filter(
-      (participant) => Number(this.voteScores[participant.objectId]) === 10
-    ).length;
+    const tensCount = [
+      ...entries.map((p) => Number(this.voteScores[p.objectId])),
+      ...skillEntries.map((p) => Number(this.skillVoteScores[p.objectId])),
+    ].filter((score) => score === 10).length;
     if (tensCount > this.muralMaxScoreTenPerEvent) {
       await this.showError(
         this.i18n.t('eventDetail.voting.maxTenExceeded', { max: this.muralMaxScoreTenPerEvent })
@@ -2663,22 +2886,31 @@ export class EventDetailPage implements OnDestroy {
 
     this.savingVotes = true;
     try {
-      const ballotVotes = entries
-        .map((participant) => {
-          const muralRole = eventRegistrationVoteMuralRole(
-            participant.role,
-            participant.primaryPosition
-          );
-          if (!muralRole) return null;
-          return {
-            eventId: this.event!.objectId,
-            registrationId: participant.objectId,
-            targetRole: muralRole,
-            score: Number(this.voteScores[participant.objectId] ?? 0),
-            period: this.event!.objectId,
-          };
-        })
-        .filter((row): row is NonNullable<typeof row> => !!row);
+      const ballotVotes = [
+        ...entries
+          .map((participant) => {
+            const muralRole = eventRegistrationVoteMuralRole(
+              participant.role,
+              participant.primaryPosition
+            );
+            if (!muralRole) return null;
+            return {
+              eventId: this.event!.objectId,
+              registrationId: participant.objectId,
+              targetRole: muralRole,
+              score: Number(this.voteScores[participant.objectId] ?? 0),
+              period: this.event!.objectId,
+            };
+          })
+          .filter((row): row is NonNullable<typeof row> => !!row),
+        ...skillEntries.map((participant) => ({
+          eventId: this.event!.objectId,
+          registrationId: participant.objectId,
+          targetRole: 'skilled_athlete' as const,
+          score: Number(this.skillVoteScores[participant.objectId] ?? 0),
+          period: this.event!.objectId,
+        })),
+      ];
 
       await this.muralService.submitEventMuralBallot({
         eventId: this.event.objectId,
@@ -2938,8 +3170,11 @@ export class EventDetailPage implements OnDestroy {
     this.confirmedParticipants = this.participants.filter((item) => item.isEffectivelyConfirmed);
     this.applyParticipantDisplayOrder();
     this.refreshFilteredParticipants();
-    if (this.registration?.objectId === updated.objectId) {
-      this.registration = updated;
+    if (this.ownsRegistration(updated.objectId)) {
+      const next = this.myRegistrations.map((item) =>
+        item.objectId === updated.objectId ? updated : item
+      );
+      this.applyMyRegistrations(next);
     }
     void this.refreshGoalkeeperShortageWarning();
   }
@@ -3425,83 +3660,60 @@ export class EventDetailPage implements OnDestroy {
   }
 
   async confirmCancelRegistration(): Promise<void> {
+    if (!this.event || !this.myRegistrations.length || this.event.isReadOnly || this.cancelling) return;
 
-    if (!this.event || !this.registration || this.event.isReadOnly || this.cancelling) return;
-
-
-
-    const alert = await this.alertCtrl.create({
-
-      header: this.t('eventDetail.registration.cancelHeader'),
-
-      message: this.t('eventDetail.registration.cancelMessage'),
-
-      buttons: [
-
-        { text: this.t('eventDetail.alert.no'), role: 'cancel' },
-
-        {
-
-          text: this.t('eventDetail.registration.cancelConfirm'),
-
-          role: 'destructive',
-
-          handler: () => {
-
-            void this.cancelRegistration();
-
-          },
-
-        },
-
-      ],
-
-    });
-
-    await alert.present();
-
-  }
-
-
-
-  private async cancelRegistration(): Promise<void> {
-
-    if (!this.event) return;
-
-
-
-    this.cancelling = true;
-
-    const loading = await this.loadingCtrl.create({ message: this.t('eventDetail.toast.cancellingRegistration') });
-
-    await loading.present();
-
-
-
-    try {
-
-      await this.registrationService.cancelRegistration(this.event.objectId);
-
-      this.registration = null;
-
-      if (this.isAdmin) {
-
-        this.participants = await this.registrationService.listForEvent(this.event.objectId);
-
-      }
-
-    } catch (error: unknown) {
-
-      await this.showError(parseErrorMessage(error));
-
-    } finally {
-
-      this.cancelling = false;
-
-      await loading.dismiss();
-
+    if (this.myRegistrations.length > 1) {
+      const alert = await this.alertCtrl.create({
+        header: this.t('eventDetail.registration.cancelChooseRole'),
+        buttons: [
+          ...this.myRegistrations.map((item) => ({
+            text: localizedProfileRoleLabel(this.i18n, item.role),
+            role: 'destructive' as const,
+            handler: () => {
+              void this.cancelRegistration(item.role);
+            },
+          })),
+          { text: this.t('eventDetail.alert.no'), role: 'cancel' },
+        ],
+      });
+      await alert.present();
+      return;
     }
 
+    const role = this.myRegistrations[0].role;
+    const alert = await this.alertCtrl.create({
+      header: this.t('eventDetail.registration.cancelHeader'),
+      message: this.t('eventDetail.registration.cancelMessage'),
+      buttons: [
+        { text: this.t('eventDetail.alert.no'), role: 'cancel' },
+        {
+          text: this.t('eventDetail.registration.cancelConfirm'),
+          role: 'destructive',
+          handler: () => {
+            void this.cancelRegistration(role);
+          },
+        },
+      ],
+    });
+    await alert.present();
+  }
+
+  private async cancelRegistration(role: ProfileRole): Promise<void> {
+    if (!this.event) return;
+
+    this.cancelling = true;
+    const loading = await this.loadingCtrl.create({ message: this.t('eventDetail.toast.cancellingRegistration') });
+    await loading.present();
+
+    try {
+      await this.registrationService.cancelRegistration(this.event.objectId, role);
+      await this.refreshRegistrationState();
+    } catch (error: unknown) {
+      await this.showError(parseErrorMessage(error));
+    } finally {
+      this.cancelling = false;
+      await loading.dismiss();
+    }
   }
 
 
@@ -3526,7 +3738,12 @@ export class EventDetailPage implements OnDestroy {
     const eventId = this.event?.objectId ?? this.route.snapshot.paramMap.get('id');
     if (!eventId) return;
     try {
-      this.registration = await this.registrationService.getForEvent(eventId);
+      const mine = await this.registrationService.listMineForEvent(eventId);
+      this.applyMyRegistrations(mine);
+      if (this.event) {
+        this.athleteRegistrationFull =
+          await this.registrationService.isAthleteRegistrationFullForEvent(this.event);
+      }
       await this.loadMyGateTicket();
       await this.refreshParticipantsList();
       this.refreshUiState();
@@ -3579,13 +3796,17 @@ export class EventDetailPage implements OnDestroy {
 
     try {
 
-      const [event, registration] = await Promise.all([
+      const [event, mine] = await Promise.all([
         this.eventService.getById(eventId),
-        this.registrationService.getForEvent(eventId),
+        this.registrationService.listMineForEvent(eventId),
       ]);
 
       this.event = event ? await this.enrichEventPeladaSettings(event) : null;
-      this.registration = registration;
+      this.applyMyRegistrations(mine);
+      if (this.event) {
+        this.athleteRegistrationFull =
+          await this.registrationService.isAthleteRegistrationFullForEvent(this.event);
+      }
 
       if (!this.event) {
 
@@ -3859,6 +4080,7 @@ export class EventDetailPage implements OnDestroy {
     try {
       const myVotes = await this.muralService.listMyVotesForEvent(this.event.objectId);
       this.voteScores = {};
+      this.skillVoteScores = {};
       this.votesSubmitted = myVotes.length > 0;
 
       for (const participant of this.votingTargets) {
@@ -3876,6 +4098,16 @@ export class EventDetailPage implements OnDestroy {
         });
         if (existing) {
           this.voteScores[participant.objectId] = existing.score;
+        }
+      }
+
+      for (const participant of this.skillVotingTargets) {
+        const existing = myVotes.find(
+          (vote) =>
+            vote.targetUserId === participant.userId && vote.targetRole === 'skilled_athlete'
+        );
+        if (existing) {
+          this.skillVoteScores[participant.objectId] = existing.score;
         }
       }
     } finally {
@@ -3929,7 +4161,7 @@ export class EventDetailPage implements OnDestroy {
   }
 
   private async loadMyGateTicket(): Promise<void> {
-    if (!this.event?.gateTicketControlEnabled || !this.registration?.isEffectivelyConfirmed) {
+    if (!this.event?.gateTicketControlEnabled || !this.hasAnyConfirmedRegistration) {
       this.myGateTicket = null;
       return;
     }

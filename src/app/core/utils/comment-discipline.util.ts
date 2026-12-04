@@ -62,6 +62,15 @@ const COMMENT_DISCIPLINE_BLOCKED_TERMS = [
   'retardada',
 ];
 
+const TEXT_DISCIPLINE_EXTRA_TERMS = [
+  'nudez infantil',
+  'pornografia infantil',
+  'menor de idade',
+  'manda nude',
+  'foto pelada',
+  'foto intima',
+];
+
 function normalizeCommentDisciplineText(value: string): string {
   return String(value || '')
     .toLowerCase()
@@ -101,5 +110,16 @@ export function commentDisciplineViolation(text: string): string | null {
       return 'Comentario fora da disciplina do app. Remova palavroes ou palavras de baixo calao.';
     }
   }
+  for (const term of TEXT_DISCIPLINE_EXTRA_TERMS) {
+    const normalizedTerm = normalizeCommentDisciplineText(term);
+    if (normalizedTerm && normalized.includes(normalizedTerm)) {
+      return 'discipline.blocked';
+    }
+  }
   return null;
+}
+
+/** @deprecated prefer commentDisciplineViolation + i18n */
+export function assertTextDisciplineClient(text: string): string | null {
+  return commentDisciplineViolation(text);
 }

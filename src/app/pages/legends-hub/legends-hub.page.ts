@@ -1,8 +1,10 @@
 import { Component } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AmateurLegendAthlete, AmateurLegendTeam } from '../../core/models/amateur-legend.model';
+import { LegendWizardIntent } from '../../core/models/wizard-tour.model';
 import { AuthService } from '../../core/services/auth.service';
 import { AmateurLegendService } from '../../core/services/amateur-legend.service';
+import { normalizeSearchText } from '../../core/utils/search-text.util';
 
 @Component({
   selector: 'app-legends-hub',
@@ -15,11 +17,14 @@ export class LegendsHubPage {
   search = '';
   athletes: AmateurLegendAthlete[] = [];
   teams: AmateurLegendTeam[] = [];
+  wizardTeam = false;
+  wizardIntent: LegendWizardIntent | null = null;
 
   constructor(
     private readonly legendService: AmateurLegendService,
     private readonly auth: AuthService,
-    private readonly router: Router
+    private readonly router: Router,
+    private readonly route: ActivatedRoute
   ) {}
 
   canEditLegend(registeredByUserId: string | undefined): boolean {
@@ -28,16 +33,41 @@ export class LegendsHubPage {
   }
 
   ionViewWillEnter(): void {
+    const wizard = this.route.snapshot.queryParamMap.get('wizard');
+    const intent = this.route.snapshot.queryParamMap.get('intent');
+    if (wizard === 'legendTeam' && (intent === 'presidente' || intent === 'ex_atleta')) {
+      this.wizardTeam = true;
+      this.wizardIntent = intent;
+    } else {
+      this.wizardTeam = false;
+      this.wizardIntent = null;
+    }
     void this.load();
+  }
+
+  get hasExactTeamMatch(): boolean {
+    const term = this.search.trim();
+    if (!this.wizardTeam || this.loading || term.length < 2) return false;
+    return this.teams.some((team) => this.teamNameMatchesTerm(team, term));
+  }
+
+  get showExactMissCreate(): boolean {
+    const term = this.search.trim();
+    return this.wizardTeam && !this.loading && term.length >= 2 && !this.hasExactTeamMatch;
   }
 
   async load(): Promise<void> {
     this.loading = true;
     try {
-      [this.athletes, this.teams] = await Promise.all([
-        this.legendService.listAthletes(this.search),
-        this.legendService.listTeams(this.search),
-      ]);
+      if (this.wizardTeam) {
+        this.athletes = [];
+        this.teams = await this.legendService.listTeams(this.search);
+      } else {
+        [this.athletes, this.teams] = await Promise.all([
+          this.legendService.listAthletes(this.search),
+          this.legendService.listTeams(this.search),
+        ]);
+      }
     } finally {
       this.loading = false;
     }
@@ -64,13 +94,31 @@ export class LegendsHubPage {
 
   openTeamForm(): void {
     void this.router.navigate(['/legends/team/new'], {
-      queryParams: this.legendFormQueryParams(),
+      queryParams: this.legendTeamFormQueryParams(),
     });
   }
 
   private legendFormQueryParams(): Record<string, string> {
     const term = this.search.trim();
     return term.length >= 2 ? { name: term, apelido: term } : {};
+  }
+
+  private legendTeamFormQueryParams(): Record<string, string> {
+    const params = this.legendFormQueryParams();
+    if (this.wizardIntent) {
+      params['relationship'] = this.wizardIntent;
+      params['wizard'] = 'legendTeam';
+    }
+    return params;
+  }
+
+  private teamNameMatchesTerm(team: AmateurLegendTeam, term: string): boolean {
+    const needle = normalizeSearchText(term);
+    if (needle.length < 2) return false;
+    const names = [normalizeSearchText(team.name), normalizeSearchText(team.apelido || '')].filter(
+      (value) => value.length >= 2
+    );
+    return names.includes(needle);
   }
 
   openAthlete(athlete: AmateurLegendAthlete): void {
@@ -80,7 +128,9 @@ export class LegendsHubPage {
 
   openTeam(team: AmateurLegendTeam): void {
     if (!team.id?.trim()) return;
-    void this.router.navigate(['/legends/team', team.id]);
+    void this.router.navigate(['/legends/team', team.id], {
+      queryParams: this.wizardTeam ? { wizard: 'legendJoin' } : undefined,
+    });
   }
 
   editAthlete(event: Event, athlete: AmateurLegendAthlete): void {

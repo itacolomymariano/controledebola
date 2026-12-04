@@ -6,6 +6,16 @@ Parse.Cloud.beforeSave('Pelada', (request) => {
   if (pelada.get('statsConflictSource') === 'scout') {
     pelada.set('statsConflictSource', 'referee');
   }
+  if (request.master || pelada.isNew() || !pelada.dirty('restricted')) return;
+  const user = request.user;
+  const admin = pelada.get('admin');
+  const adminId = (admin && admin.id) || pelada.get('adminUserId') || '';
+  if (!user || !adminId || user.id !== String(adminId)) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'Apenas o administrador pode alterar pelada restrita.'
+    );
+  }
 });
 
 // Participantes da pelada
@@ -194,6 +204,21 @@ Parse.Cloud.define('listPeladasForFeed', async (request) => {
   query.ascending('name');
   const results = await query.find({ useMasterKey: true });
   const currentUserId = request.user.id;
+  const memberPeladaIds = new Set();
+  try {
+    const membershipQuery = new Parse.Query('PeladaMembership');
+    membershipQuery.equalTo('user', Parse.User.createWithoutData(currentUserId));
+    membershipQuery.equalTo('status', 'active');
+    membershipQuery.select(['pelada']);
+    membershipQuery.limit(500);
+    const memberships = await membershipQuery.find({ useMasterKey: true });
+    for (const membership of memberships) {
+      const ptr = membership.get('pelada');
+      if (ptr && ptr.id) memberPeladaIds.add(String(ptr.id));
+    }
+  } catch (error) {
+    console.error('listPeladasForFeed memberships failed', error);
+  }
   const rows = [];
   const toHeal = [];
 
@@ -258,6 +283,11 @@ Parse.Cloud.define('listPeladasForFeed', async (request) => {
     }
 
     const address = pelada.get('address') || {};
+    const restricted = !!pelada.get('restricted');
+    const isAdmin = !!adminId && adminId === currentUserId;
+    if (restricted && !isAdmin && !memberPeladaIds.has(pelada.id)) {
+      continue;
+    }
     rows.push({
       objectId: pelada.id,
       name: pelada.get('name') || '',
@@ -284,7 +314,8 @@ Parse.Cloud.define('listPeladasForFeed', async (request) => {
         'requireProfilePresentationOnFirstEvent'
       ),
       allowTeamSplitAfterEventEnd: !!pelada.get('allowTeamSplitAfterEventEnd'),
-      isCurrentUserAdmin: !!adminId && adminId === currentUserId,
+      restricted,
+      isCurrentUserAdmin: isAdmin,
     });
   }
 
@@ -753,9 +784,17 @@ Parse.Cloud.beforeSave('EventRegistration', async (request) => {
     return;
   }
 
-  const user = registration.get('user');
   const eventPtr = registration.get('event');
-  if (!user || !eventPtr || !eventPtr.id) {
+  if (!eventPtr || !eventPtr.id) {
+    return;
+  }
+
+  if (typeof assertEventRegistrationApelidoAndRole === 'function') {
+    await assertEventRegistrationApelidoAndRole(registration);
+  }
+
+  const user = registration.get('user');
+  if (!user) {
     return;
   }
 

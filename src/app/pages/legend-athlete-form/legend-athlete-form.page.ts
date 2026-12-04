@@ -8,9 +8,11 @@ import {
   LEGEND_ATHLETE_RELATIONSHIP_OPTIONS,
   LegendAthleteRelationship,
 } from '../../core/models/amateur-legend.model';
+import { LEGEND_ATHLETE_FORM_STEP_ID } from '../../core/models/wizard-tour.model';
 import { AuthService } from '../../core/services/auth.service';
 import { AmateurLegendService } from '../../core/services/amateur-legend.service';
 import { I18nService } from '../../core/services/i18n.service';
+import { WizardTourService } from '../../core/services/wizard-tour.service';
 import {
   cancelLegendFormNavigation,
   consumeLegendFormReturnState,
@@ -57,7 +59,8 @@ export class LegendAthleteFormPage {
     private readonly route: ActivatedRoute,
     private readonly loadingCtrl: LoadingController,
     private readonly alertCtrl: AlertController,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly wizardTour: WizardTourService
   ) {}
 
   get isEditMode(): boolean {
@@ -191,6 +194,9 @@ export class LegendAthleteFormPage {
         return;
       }
       const created = await this.legendService.createAthlete(payload);
+      if (this.route.snapshot.queryParamMap.get('wizard') === 'legendAthlete') {
+        this.wizardTour.completeStepById(LEGEND_ATHLETE_FORM_STEP_ID);
+      }
       finishLegendFormNavigation(this.router, this.route, created.apelido || created.name);
     } catch (error: unknown) {
       await this.showError(parseErrorMessage(error));

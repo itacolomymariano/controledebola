@@ -6,6 +6,7 @@ function teamMatchWinRatePercent(wins, draws, played) {
 }
 
 async function eventCountsForTeamMatchRanking(event) {
+  if (event.get('cancelledAt')) return false;
   if (event.get('isFinished')) return true;
   const start = event.get('startTime');
   if (!start || start > new Date()) return false;
@@ -30,8 +31,13 @@ async function loadFinishedTeamMatchEventsForTeam(teamId, limit) {
     .descending('startTime')
     .limit(cap)
     .find({ useMasterKey: true });
+  const privacy =
+    typeof loadAppMuralPrivacy === 'function'
+      ? await loadAppMuralPrivacy(candidates.map((event) => event.id))
+      : { excludedEventIds: new Set() };
   const events = [];
   for (const event of candidates) {
+    if (privacy.excludedEventIds.has(event.id)) continue;
     if (await eventCountsForTeamMatchRanking(event)) {
       events.push(event);
     }
@@ -967,8 +973,13 @@ Parse.Cloud.define('getMuralTeamMatchDashboard', async (request) => {
     applyMuralLocationFilterToEventQuery(candidateQuery, locationFilter);
   }
   const candidateEvents = await candidateQuery.find({ useMasterKey: true });
+  const privacy =
+    typeof loadAppMuralPrivacy === 'function'
+      ? await loadAppMuralPrivacy(candidateEvents.map((event) => event.id))
+      : { excludedEventIds: new Set(), restrictedUserIds: new Set() };
   const finishedEvents = [];
   for (const event of candidateEvents) {
+    if (privacy.excludedEventIds.has(event.id)) continue;
     if (await eventCountsForTeamMatchRanking(event)) {
       finishedEvents.push(event);
     }
@@ -978,7 +989,15 @@ Parse.Cloud.define('getMuralTeamMatchDashboard', async (request) => {
   const locationStats = buildEventLocationStats(finishedEvents);
 
   const spotlightEvents = finishedEvents.slice(0, TEAM_MATCH_SPOTLIGHT_EVENT_LIMIT);
-  const performanceRaw = await findRowsForEvents('EventPerformance', spotlightEvents);
+  const performanceRaw = (
+    await findRowsForEvents('EventPerformance', spotlightEvents)
+  ).filter((row) => {
+    const userId =
+      typeof getPerformanceParticipantId === 'function'
+        ? String(getPerformanceParticipantId(row) || '')
+        : '';
+    return !userId || !privacy.restrictedUserIds.has(userId);
+  });
 
   const spotlight = await buildTeamMatchSpotlightCards(spotlightEvents, performanceRaw);
 

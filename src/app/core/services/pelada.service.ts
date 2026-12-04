@@ -104,7 +104,9 @@ export class PeladaService {
     query.include('admin');
     query.limit(100);
     const results = await query.find();
-    const peladas = results.map((obj) => this.toPeladaListItem(obj));
+    const peladas = await this.hideRestrictedPeladasFromOutsiders(
+      results.map((obj) => this.toPeladaListItem(obj))
+    );
     const withCounts = await this.ensureHeldEventCounts(peladas);
     return this.sortPeladaFeed(withCounts, city, currentUser?.id);
   }
@@ -260,6 +262,9 @@ export class PeladaService {
     }
     if (payload.allowTeamSplitAfterEventEnd !== undefined) {
       pelada.set('allowTeamSplitAfterEventEnd', !!payload.allowTeamSplitAfterEventEnd);
+    }
+    if (payload.restricted !== undefined) {
+      pelada.set('restricted', !!payload.restricted);
     }
 
     try {
@@ -437,6 +442,7 @@ export class PeladaService {
       statsConflictSource: row['statsConflictSource'] === 'scout' ? 'scout' : 'referee',
       requireProfilePresentationOnFirstEvent: !!row['requireProfilePresentationOnFirstEvent'],
       allowTeamSplitAfterEventEnd: !!row['allowTeamSplitAfterEventEnd'],
+      restricted: !!row['restricted'],
       heldEventCount:
         heldEventCount != null && Number.isFinite(heldEventCount) ? heldEventCount : undefined,
       avgParticipantsPerEvent:
@@ -492,6 +498,30 @@ export class PeladaService {
       ...pelada,
       heldEventCount: counts.get(pelada.objectId) ?? pelada.heldEventCount ?? 0,
     }));
+  }
+
+  private async hideRestrictedPeladasFromOutsiders(peladas: PeladaListItem[]): Promise<PeladaListItem[]> {
+    if (!peladas.some((pelada) => pelada.restricted)) return peladas;
+    const user = Parse.User.current();
+    if (!user) return peladas.filter((pelada) => !pelada.restricted);
+    try {
+      const query = new Parse.Query('PeladaMembership');
+      query.equalTo('user', user);
+      query.equalTo('status', 'active');
+      query.select('pelada');
+      query.limit(500);
+      const rows = await query.find();
+      const allowed = new Set<string>();
+      for (const row of rows) {
+        const pelada = row.get('pelada') as Parse.Object | undefined;
+        if (pelada?.id) allowed.add(pelada.id);
+      }
+      return peladas.filter(
+        (pelada) => !pelada.restricted || pelada.adminId === user.id || allowed.has(pelada.objectId)
+      );
+    } catch {
+      return peladas.filter((pelada) => !pelada.restricted || pelada.adminId === user.id);
+    }
   }
 
   private toPelada(obj: Parse.Object): Pelada {
@@ -551,6 +581,7 @@ export class PeladaService {
         obj.get('statsConflictSource') === 'scout' ? 'scout' : 'referee',
       requireProfilePresentationOnFirstEvent: !!obj.get('requireProfilePresentationOnFirstEvent'),
       allowTeamSplitAfterEventEnd: !!obj.get('allowTeamSplitAfterEventEnd'),
+      restricted: !!obj.get('restricted'),
     };
   }
 

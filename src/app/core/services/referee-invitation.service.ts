@@ -750,8 +750,8 @@ export class RefereeInvitationService {
       });
     } catch (error: unknown) {
       const message = parseErrorMessage(error);
-      const existing = await this.registrationService.getForEvent(eventId);
-      if (existing && existing.role === inviteRole) {
+      const existing = await this.registrationService.getForEventAndRole(eventId, inviteRole);
+      if (existing) {
         registration = existing;
       } else {
         invitationObj.set('status', 'pending');

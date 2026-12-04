@@ -5,6 +5,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { toPng } from 'html-to-image';
 import { AlertController, ToastController } from '@ionic/angular';
+import { buildAppInviteLandingUrl } from '../config/app-install-links.config';
 import { Address } from '../models/address.model';
 import { PeladaEvent } from '../models/event.model';
 import {
@@ -17,9 +18,11 @@ import { getTeamShieldCandidates, teamSlug } from '../utils/team-shield.util';
 import { EventService } from './event.service';
 import { PeladaService } from './pelada.service';
 import { I18nService } from './i18n.service';
+import { StoreReviewPromptService } from './store-review-prompt.service';
 
 const BRAND_LOGO_PATH = 'assets/icon/logo_controle_de_bola.png';
-const SITE_URL = 'https://controledebola.com';
+/** Link de instalação no rodapé do card (utm_source=mural). */
+const MURAL_INSTALL_URL = buildAppInviteLandingUrl({ src: 'mural', medium: 'share' });
 const SHARE_IMAGE_FETCH_TIMEOUT_MS = 5000;
 const SHARE_PRO_SHIELD_WAIT_MS = 2500;
 const SHARE_IMAGES_READY_MS = 1500;
@@ -35,7 +38,8 @@ export class MuralShareService {
     private readonly toastCtrl: ToastController,
     private readonly eventService: EventService,
     private readonly peladaService: PeladaService,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly storeReview: StoreReviewPromptService
   ) {}
 
   /** Linhas de legenda (sem a marca — a marca vai com o icone na imagem). */
@@ -63,8 +67,14 @@ export class MuralShareService {
       if (context.eventLocation?.trim()) lines.push(context.eventLocation.trim());
     }
 
-    lines.push(SITE_URL);
+    lines.push(this.i18n.t('invite.share.hashtag'));
+    lines.push(MURAL_INSTALL_URL);
     return lines.filter(Boolean);
+  }
+
+  /** Texto do share: frase de busca + legenda do card (hashtag e link de instalação). */
+  shareMessage(context: MuralShareContext): string {
+    return [this.i18n.t('invite.share.headline'), this.buildCaption(context)].filter(Boolean).join('\n');
   }
 
   buildCaption(context: MuralShareContext): string {
@@ -177,7 +187,7 @@ export class MuralShareService {
   }
 
   async shareCard(element: HTMLElement, context: MuralShareContext): Promise<void> {
-    const caption = this.buildCaption(context);
+    const message = this.shareMessage(context);
     try {
       element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       await new Promise((resolve) => setTimeout(resolve, 120));
@@ -198,22 +208,28 @@ export class MuralShareService {
           });
           await Share.share({
             title: context.cardTitle || MURAL_SHARE_BRAND,
+            text: message,
+            url: MURAL_INSTALL_URL,
             files: [saved.uri],
             dialogTitle: 'Compartilhar no mural',
           });
+          this.storeReview.maybeRequestAfterPositiveShare();
         } else if (typeof navigator !== 'undefined' && navigator.share) {
           const blob = await (await fetch(shareDataUrl)).blob();
           const file = new File([blob], 'mural-share.png', { type: 'image/png' });
-          if (navigator.canShare?.({ files: [file] })) {
-            await navigator.share({
-              title: context.cardTitle || MURAL_SHARE_BRAND,
-              files: [file],
-            });
+          const title = context.cardTitle || MURAL_SHARE_BRAND;
+          const withText = { title, text: message, url: MURAL_INSTALL_URL, files: [file] };
+          if (navigator.canShare?.(withText)) {
+            await navigator.share(withText);
+            this.storeReview.maybeRequestAfterPositiveShare();
+          } else if (navigator.canShare?.({ files: [file] })) {
+            await navigator.share({ title, text: message, files: [file] });
+            this.storeReview.maybeRequestAfterPositiveShare();
           } else {
-            await this.fallbackCopy(caption, shareDataUrl);
+            await this.fallbackCopy(message, shareDataUrl);
           }
         } else {
-          await this.fallbackCopy(caption, shareDataUrl);
+          await this.fallbackCopy(message, shareDataUrl);
         }
       } finally {
         restorePrepared();
@@ -800,8 +816,8 @@ export class MuralShareService {
     if (wrappedCaption.length) {
       let textY = cardY + cardDrawHeight + gap + captionFontSize;
       for (const line of wrappedCaption) {
-        const isSite = line === SITE_URL;
-        if (isSite) {
+        const isInstallLink = line.startsWith('https://controledebola.com');
+        if (isInstallLink) {
           ctx.fillStyle = '#0b5cab';
           ctx.font = `600 ${captionFontSize}px Arial, Helvetica, sans-serif`;
         } else {
@@ -809,7 +825,7 @@ export class MuralShareService {
           ctx.font = `500 ${captionFontSize}px Arial, Helvetica, sans-serif`;
         }
         ctx.textBaseline = 'alphabetic';
-        ctx.fillText(line, padding, textY);
+        ctx.fillText(line, padding, textY, isInstallLink ? textMaxWidth : undefined);
         textY += captionLineHeight;
       }
     }

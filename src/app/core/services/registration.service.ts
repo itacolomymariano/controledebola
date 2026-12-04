@@ -93,13 +93,33 @@ export class RegistrationService {
   }
 
   async getForEventAndUser(eventId: string, userId: string): Promise<EventRegistration | null> {
+    const rows = await this.listForEventAndUser(eventId, userId);
+    return rows[0] ?? null;
+  }
+
+  async getForEventAndRole(eventId: string, role: ProfileRole): Promise<EventRegistration | null> {
+    const user = Parse.User.current();
+    if (!user?.id) return null;
+    const rows = await this.listForEventAndUser(eventId, user.id);
+    return rows.find((item) => item.role === role) ?? null;
+  }
+
+  async listMineForEvent(eventId: string): Promise<EventRegistration[]> {
+    const user = Parse.User.current();
+    if (!user?.id) return [];
+    return this.listForEventAndUser(eventId, user.id);
+  }
+
+  private async listForEventAndUser(eventId: string, userId: string): Promise<EventRegistration[]> {
     const query = new Parse.Query(CLASS);
     query.equalTo('event', EventPointer.createWithoutData(eventId));
     query.equalTo('user', Parse.User.createWithoutData(userId));
     query.include('event');
-    const result = await query.first();
-    if (!result) return null;
-    return this.withResolvedContractOfferedAmount(this.toRegistration(result), userId);
+    query.limit(20);
+    const rows = await query.find();
+    return Promise.all(
+      rows.map((row) => this.withResolvedContractOfferedAmount(this.toRegistration(row), userId))
+    );
   }
 
   async listParticipantsForPelada(peladaId: string): Promise<PeladaParticipant[]> {
@@ -948,15 +968,28 @@ export class RegistrationService {
     return null;
   }
 
-  async isApelidoTakenInEvent(eventId: string, apelido: string): Promise<boolean> {
+  async isApelidoTakenInEvent(
+    eventId: string,
+    apelido: string,
+    excludeUserId?: string
+  ): Promise<boolean> {
     const normalized = apelido.trim();
     if (!normalized) return false;
 
     const query = new Parse.Query(CLASS);
     query.equalTo('event', EventPointer.createWithoutData(eventId));
     query.equalTo('apelido', normalized);
-    const count = await query.count();
-    return count > 0;
+    query.include('user');
+    query.limit(50);
+    const rows = await query.find();
+    return rows.some((row) => {
+      const owner = row.get('user') as Parse.User | undefined;
+      const ownerId = owner?.id ? String(owner.id) : '';
+      const participantId = String(row.get('participantUserId') || '').trim();
+      const accountId = ownerId || (participantId.startsWith('anon_') ? '' : participantId);
+      if (excludeUserId && accountId && accountId === excludeUserId) return false;
+      return true;
+    });
   }
 
   async register(payload: RegisterForEventPayload): Promise<EventRegistration> {
@@ -976,12 +1009,12 @@ export class RegistrationService {
       throw new Error('Confirme o compromisso de participacao.');
     }
 
-    const existing = await this.getForEvent(payload.eventId);
+    const existing = await this.getForEventAndRole(payload.eventId, payload.role);
     if (existing) {
-      throw new Error('Voce ja esta inscrito neste evento.');
+      throw new Error('Voce ja esta inscrito neste papel neste evento.');
     }
 
-    if (await this.isApelidoTakenInEvent(payload.eventId, apelido)) {
+    if (await this.isApelidoTakenInEvent(payload.eventId, apelido, user.id)) {
       throw new Error('Apelido ja utilizado neste evento. Escolha outro.');
     }
 
@@ -1126,12 +1159,12 @@ export class RegistrationService {
       throw new Error('Apelido invalido.');
     }
 
-    const existing = await this.getForEvent(eventId);
+    const existing = await this.getForEventAndRole(eventId, role);
     if (existing) {
-      throw new Error('Voce ja esta inscrito neste evento.');
+      throw new Error('Voce ja esta inscrito neste papel neste evento.');
     }
 
-    if (await this.isApelidoTakenInEvent(eventId, normalizedApelido)) {
+    if (await this.isApelidoTakenInEvent(eventId, normalizedApelido, user.id)) {
       throw new Error('Apelido ja utilizado neste evento.');
     }
 
@@ -1184,13 +1217,16 @@ export class RegistrationService {
     }
   }
 
-  async cancelRegistration(eventId: string): Promise<void> {
+  async cancelRegistration(eventId: string, role?: ProfileRole): Promise<void> {
     const user = Parse.User.current();
     if (!user) throw new Error('Faca login para cancelar a inscricao.');
 
     const query = new Parse.Query(CLASS);
     query.equalTo('event', EventPointer.createWithoutData(eventId));
     query.equalTo('user', user);
+    if (role) {
+      query.equalTo('role', role);
+    }
     const registration = await query.first();
 
     if (!registration) {

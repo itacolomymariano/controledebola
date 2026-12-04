@@ -13,7 +13,7 @@
   </ion-toolbar>
 </ion-header>
 
-<ion-content class="ion-padding">
+<ion-content class="ion-padding cb-playful-ion-content">
   @if (loading) {
     <div class="ion-text-center ion-padding">
       <ion-spinner name="crescent"></ion-spinner>
@@ -25,6 +25,7 @@
   }
 
   @if (!loading && athlete) {
+    <app-playful-page>
     <app-record-id-note [recordId]="athlete.id"></app-record-id-note>
     <div class="profile-header">
       @if (athlete.imageUrl) {
@@ -43,71 +44,62 @@
       </div>
     </div>
 
-    <ion-list lines="full">
-      <ion-item>
-        <ion-label>
-          <h3>Posicao que atuou</h3>
-          <p>{{ athlete.position || 'Nao informada' }}</p>
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label>
-          <h3>Data de nascimento</h3>
-          <p>{{ formatDate(athlete.birthDate) }}</p>
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label>
-          <h3>Ano que encerrou a carreira</h3>
-          <p>{{ athlete.careerEndYear ?? 'Nao informado' }}</p>
-        </ion-label>
-      </ion-item>
+    <app-playful-card tone="times" class="ion-margin-bottom">
+      <div class="legend-fact">
+        <h3>Posicao que atuou</h3>
+        <p>{{ athlete.position || 'Nao informada' }}</p>
+      </div>
+      <div class="legend-fact">
+        <h3>Data de nascimento</h3>
+        <p>{{ formatDate(athlete.birthDate) }}</p>
+      </div>
+      <div class="legend-fact">
+        <h3>Ano que encerrou a carreira</h3>
+        <p>{{ athlete.careerEndYear ?? 'Nao informado' }}</p>
+      </div>
       @if (athlete.inMemoriam) {
-        <ion-item>
-          <ion-label>
-            <h3>Data da partida</h3>
-            <p>{{ formatDate(athlete.memorialDate) }}</p>
-          </ion-label>
-        </ion-item>
+        <div class="legend-fact">
+          <h3>Data da partida</h3>
+          <p>{{ formatDate(athlete.memorialDate) }}</p>
+        </div>
       }
-      <ion-item>
-        <ion-label class="ion-text-wrap">
-          <h3>Onde morava</h3>
-          <p>
-            {{ athlete.address?.state || '—' }} · {{ athlete.address?.city || '—' }} ·
-            {{ athlete.address?.neighborhood || '—' }}
-          </p>
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label class="ion-text-wrap">
-          <h3>Times amadores que jogou</h3>
-          @if (!athlete.amateurTeams.length) {
-            <p>Nenhum time registrado.</p>
-          }
-          @for (team of athlete.amateurTeams; track team) {
-            <p>{{ team }}</p>
-          }
-        </ion-label>
-      </ion-item>
-      <ion-item>
-        <ion-label>
-          <h3>Relacao de quem cadastrou</h3>
-          <p>{{ relationshipLabel(athlete.relationship) }}</p>
-        </ion-label>
-      </ion-item>
+    </app-playful-card>
+
+    <app-playful-card tone="peladas" class="ion-margin-bottom">
+      <div class="legend-fact">
+        <h3>Onde morava</h3>
+        <p>
+          {{ athlete.address?.state || '—' }} · {{ athlete.address?.city || '—' }} ·
+          {{ athlete.address?.neighborhood || '—' }}
+        </p>
+      </div>
+      <div class="legend-fact">
+        <h3>Times amadores que jogou</h3>
+        @if (!athlete.amateurTeams.length) {
+          <p>Nenhum time registrado.</p>
+        }
+        @for (team of athlete.amateurTeams; track team) {
+          <p>{{ team }}</p>
+        }
+      </div>
+    </app-playful-card>
+
+    <app-playful-card tone="users" class="ion-margin-bottom">
+      <div class="legend-fact">
+        <h3>Relacao de quem cadastrou</h3>
+        <p>{{ relationshipLabel(athlete.relationship) }}</p>
+      </div>
       @if (athlete.registeredByName) {
-        <ion-item>
-          <ion-label>
-            <h3>Cadastrado por</h3>
-            <p>{{ athlete.registeredByName }}</p>
-          </ion-label>
-        </ion-item>
+        <div class="legend-fact">
+          <h3>Cadastrado por</h3>
+          <p>{{ athlete.registeredByName }}</p>
+        </div>
       }
-    </ion-list>
+    </app-playful-card>
 
     @if (athlete.id) {
       <app-photo-gallery subjectKind="legend_athlete" [subjectId]="athlete.id"></app-photo-gallery>
     }
+    </app-playful-page>
   }
 </ion-content>

@@ -4,6 +4,7 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { ToastController } from '@ionic/angular';
 import { I18nService } from './i18n.service';
+import { StoreReviewPromptService } from './store-review-prompt.service';
 
 import {
   APP_INSTALL_ANDROID_URL,
@@ -28,15 +29,26 @@ const APP_STORE_BADGE_PATH = 'assets/invite/app-store-badge.svg';
 const STORE_BADGE_HEIGHT = 64;
 const STORE_BADGE_GAP = 16;
 
-/** Links Android + iOS na legenda editavel do share. */
-const SHARE_CAPTION = formatAppInviteShareText({ src: 'invite', medium: 'share' });
-
 @Injectable({ providedIn: 'root' })
 export class AppInviteShareService {
   constructor(
     private readonly toastCtrl: ToastController,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly storeReview: StoreReviewPromptService
   ) {}
+
+  /** Legenda do convite no idioma atual, com link de instalação e hashtag. */
+  private shareCaption(src: string): string {
+    return formatAppInviteShareText({
+      src,
+      medium: 'share',
+      headline: this.i18n.t('invite.share.headline'),
+      downloadLabel: this.i18n.t('invite.share.downloadLabel'),
+      androidLabel: this.i18n.t('invite.share.androidLabel'),
+      iosLabel: this.i18n.t('invite.share.iosLabel'),
+      hashtag: this.i18n.t('invite.share.hashtag'),
+    });
+  }
 
   /** Convite após evento (UTM `utm_source=event`). */
   async shareInviteAfterEvent(eventTitle?: string): Promise<void> {
@@ -44,16 +56,18 @@ export class AppInviteShareService {
     const intro = label
       ? this.i18n.t('eventDetail.inviteShare.introWithEvent', { event: label })
       : this.i18n.t('eventDetail.inviteShare.introGeneric');
-    const caption = [intro, '', formatAppInviteShareText({ src: 'event', medium: 'share' })].join('\n');
+    const caption = [intro, '', this.shareCaption('event')].join('\n');
     const url = buildAppInviteLandingUrl({ src: 'event', medium: 'share' });
     const dialogTitle = this.i18n.t('eventDetail.inviteShare.dialogTitle');
     try {
       if (Capacitor.isNativePlatform()) {
         await Share.share({ title: INVITE_TITLE, text: caption, url, dialogTitle });
+        this.storeReview.maybeRequestAfterPositiveShare();
         return;
       }
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         await navigator.share({ title: INVITE_TITLE, text: caption, url });
+        this.storeReview.maybeRequestAfterPositiveShare();
         return;
       }
       if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -89,32 +103,36 @@ export class AppInviteShareService {
         });
         await Share.share({
           title: INVITE_TITLE,
-          text: SHARE_CAPTION,
+          text: this.shareCaption('invite'),
           url: buildAppInviteLandingUrl({ src: 'invite', medium: 'share' }),
           files: [saved.uri],
           dialogTitle: this.i18n.t('eventDetail.inviteShare.dialogTitle'),
         });
+        this.storeReview.maybeRequestAfterPositiveShare();
         return;
       }
 
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         const blob = await (await fetch(shareDataUrl)).blob();
         const file = new File([blob], 'controle-de-bola-convite.png', { type: 'image/png' });
+        const inviteUrl = buildAppInviteLandingUrl({ src: 'invite', medium: 'share' });
         const withFile = {
           title: INVITE_TITLE,
-          text: SHARE_CAPTION,
-          url: buildAppInviteLandingUrl({ src: 'invite', medium: 'share' }),
+          text: this.shareCaption('invite'),
+          url: inviteUrl,
           files: [file],
         };
         if (navigator.canShare?.(withFile)) {
           await navigator.share(withFile);
+          this.storeReview.maybeRequestAfterPositiveShare();
           return;
         }
         await navigator.share({
           title: INVITE_TITLE,
-          text: SHARE_CAPTION,
-          url: buildAppInviteLandingUrl({ src: 'invite', medium: 'share' }),
+          text: this.shareCaption('invite'),
+          url: inviteUrl,
         });
+        this.storeReview.maybeRequestAfterPositiveShare();
         return;
       }
 
@@ -128,18 +146,20 @@ export class AppInviteShareService {
         if (Capacitor.isNativePlatform()) {
           await Share.share({
             title: INVITE_TITLE,
-            text: SHARE_CAPTION,
+            text: this.shareCaption('invite'),
             url: buildAppInviteLandingUrl({ src: 'invite', medium: 'share' }),
             dialogTitle: this.i18n.t('eventDetail.inviteShare.dialogTitle'),
           });
+          this.storeReview.maybeRequestAfterPositiveShare();
           return;
         }
         if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           await navigator.share({
             title: INVITE_TITLE,
-            text: SHARE_CAPTION,
+            text: this.shareCaption('invite'),
             url: buildAppInviteLandingUrl({ src: 'invite', medium: 'share' }),
           });
+          this.storeReview.maybeRequestAfterPositiveShare();
           return;
         }
         await this.copyInstallUrl();
@@ -170,11 +190,12 @@ export class AppInviteShareService {
     const playBadge = await this.loadImage(GOOGLE_PLAY_BADGE_PATH).catch(() => null);
     const appStoreBadge = await this.loadImage(APP_STORE_BADGE_PATH).catch(() => null);
     const captionLines = [
-      'Venha para o Controle de Bola App',
-      'a rede social do futebol amador!',
+      this.i18n.t('invite.share.image.welcome'),
+      this.i18n.t('invite.share.image.pitch'),
+      this.i18n.t('invite.share.image.tagline'),
       '',
-      'Android: baixe na Google Play.',
-      'iPhone: baixe na App Store.',
+      this.i18n.t('invite.share.image.android'),
+      this.i18n.t('invite.share.image.ios'),
     ];
 
     const padding = 32;
@@ -338,9 +359,9 @@ export class AppInviteShareService {
     if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
       throw new Error('Clipboard indisponivel');
     }
-    await navigator.clipboard.writeText(SHARE_CAPTION);
+    await navigator.clipboard.writeText(this.shareCaption('invite'));
     const toast = await this.toastCtrl.create({
-      message: 'Links Android e iOS copiados.',
+      message: this.i18n.t('invite.share.copied'),
       duration: 2800,
       color: 'success',
     });

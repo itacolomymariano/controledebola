@@ -441,6 +441,12 @@ Parse.Cloud.define('updateUserAccount', async (request) => {
     user.set('showEmailInProfile', false);
   }
 
+  if (request.params.restricted === true) {
+    user.set('restricted', true);
+  } else if (request.params.restricted === false) {
+    user.set('restricted', false);
+  }
+
   await user.save(null, { useMasterKey: true });
   await propagateUserDisplayFields(user);
 

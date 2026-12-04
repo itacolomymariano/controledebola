@@ -220,6 +220,12 @@ const routes: Routes = [
     loadChildren: () => import('./pages/inbox/inbox.module').then(m => m.InboxPageModule),
   },
   {
+    path: 'moderation',
+    canMatch: [AuthGuard],
+    loadChildren: () =>
+      import('./pages/moderation-queue/moderation-queue.module').then((m) => m.ModerationQueuePageModule),
+  },
+  {
     path: 'legends',
     canMatch: [AuthGuard],
     loadChildren: () => import('./pages/legends-hub/legends-hub.module').then(m => m.LegendsHubPageModule),

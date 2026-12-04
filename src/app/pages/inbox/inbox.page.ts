@@ -207,10 +207,25 @@ export class InboxPage implements OnDestroy {
     this.openedMessage = null;
   }
 
-  messageEventRoute(message: AppMessage): string {
+  messageActionRoute(message: AppMessage): string {
     const route = (message.actionRoute || '').trim();
     const path = route.split('?')[0];
-    return path.startsWith('/event/') ? route : '';
+    if (path.startsWith('/event/') || path === '/moderation' || path.startsWith('/moderation/')) {
+      return route;
+    }
+    return '';
+  }
+
+  messageActionLabel(message: AppMessage): string {
+    const path = this.messageActionRoute(message).split('?')[0];
+    if (path === '/moderation' || path.startsWith('/moderation/')) {
+      return this.i18n.t('moderation.openQueue');
+    }
+    return this.i18n.t('inbox.viewEvent');
+  }
+
+  messageEventRoute(message: AppMessage): string {
+    return this.messageActionRoute(message);
   }
 
   openMessageEvent(): void {

@@ -1,6 +1,6 @@
 import { Component, ChangeDetectorRef, Input, OnDestroy, OnInit } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { MenuController, Platform } from '@ionic/angular';
+import { ActionSheetController, MenuController, Platform } from '@ionic/angular';
 import { Subscription, filter } from 'rxjs';
 import { resolveScreenHelpKey } from '../../../core/config/screen-help.config';
 import { AppMessageService } from '../../../core/services/app-message.service';
@@ -48,7 +48,8 @@ export class UserBarComponent implements OnInit, OnDestroy {
     private readonly platform: Platform,
     private readonly cdr: ChangeDetectorRef,
     private readonly imageLightbox: ImageLightboxService,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly actionSheetCtrl: ActionSheetController
   ) {}
 
   openLogo(): void {
@@ -56,11 +57,40 @@ export class UserBarComponent implements OnInit, OnDestroy {
     void this.imageLightbox.open(this.appLogoSrc, this.i18n.t('splash.title'));
   }
 
-  openAvatarZoom(): void {
-    if (!this.enableImageZoom) return;
+  async onHomeAvatarTap(): Promise<void> {
+    if (!this.enableImageZoom) {
+      return;
+    }
     const url = this.avatarUrl?.trim();
-    if (!url) return;
-    void this.imageLightbox.open(url, this.apelido || this.i18n.t('common.profilePhoto'));
+    if (!url) {
+      void this.router.navigateByUrl('/account/edit');
+      return;
+    }
+
+    const sheet = await this.actionSheetCtrl.create({
+      header: this.i18n.t('home.avatarAction.header'),
+      buttons: [
+        {
+          text: this.i18n.t('home.avatarAction.zoom'),
+          icon: 'expand-outline',
+          handler: () => {
+            void this.imageLightbox.open(url, this.apelido || this.i18n.t('common.profilePhoto'));
+          },
+        },
+        {
+          text: this.i18n.t('home.avatarAction.change'),
+          icon: 'camera-outline',
+          handler: () => {
+            void this.router.navigateByUrl('/account/edit');
+          },
+        },
+        {
+          text: this.i18n.t('common.cancel'),
+          role: 'cancel',
+        },
+      ],
+    });
+    await sheet.present();
   }
 
   ngOnInit(): void {

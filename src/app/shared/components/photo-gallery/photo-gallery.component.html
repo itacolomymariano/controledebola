@@ -38,7 +38,80 @@
           @if (post.caption) {
             <figcaption>{{ post.caption }}</figcaption>
           }
-          <p class="photo-gallery__meta">{{ post.authorName }}</p>
+          <p class="photo-gallery__meta">
+            @if (postedWhen(post)) {
+              {{ 'photoPost.postedBy' | t: { name: post.authorName, when: postedWhen(post) } }}
+            } @else {
+              {{ post.authorName }}
+            }
+          </p>
+          @if (showReactionBar) {
+            <div
+              class="photo-gallery__reactions"
+              role="group"
+              [attr.aria-label]="'photoPost.reaction.group' | t"
+            >
+              @for (reaction of reactionKinds; track reaction.kind) {
+                <button
+                  type="button"
+                  class="photo-gallery__reaction"
+                  [class.photo-gallery__reaction--active]="post.myReaction === reaction.kind"
+                  [disabled]="busy || !canInteract(post)"
+                  [attr.aria-label]="reaction.labelKey | t"
+                  [attr.aria-pressed]="post.myReaction === reaction.kind"
+                  (click)="toggleReaction(post, reaction.kind)"
+                >
+                  <ion-icon [name]="reaction.icon" aria-hidden="true"></ion-icon>
+                  <span class="photo-gallery__reaction-count">{{ reactionCount(post, reaction.kind) }}</span>
+                </button>
+              }
+              <button
+                type="button"
+                class="photo-gallery__reaction"
+                [attr.aria-label]="'photoPost.share' | t"
+                (click)="sharePost(post)"
+              >
+                <ion-icon name="share-social-outline" aria-hidden="true"></ion-icon>
+              </button>
+            </div>
+          }
+          @if (post.comments?.length) {
+            <ul class="photo-gallery__comments">
+              @for (comment of post.comments; track comment.objectId) {
+                <li>
+                  <strong>{{ comment.authorName }}</strong>
+                  <span>{{ comment.text }}</span>
+                  @if (comment.authorId === currentUserId) {
+                    <button type="button" (click)="deleteComment(post, comment)">
+                      {{ 'photoPost.commentRemove' | t }}
+                    </button>
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (canInteract(post)) {
+            <div class="photo-gallery__comment-form">
+              <ion-input
+                [placeholder]="'photoPost.commentPlaceholder' | t"
+                [ngModel]="commentDraft(post)"
+                (ngModelChange)="onCommentInput(post, $event)"
+                maxlength="280"
+              ></ion-input>
+              <ion-button fill="clear" size="small" [disabled]="busy" (click)="addComment(post)">
+                {{ 'photoPost.commentSend' | t }}
+              </ion-button>
+            </div>
+          }
+          <ion-button
+            fill="clear"
+            size="small"
+            color="medium"
+            [disabled]="busy || post.authorId === currentUserId"
+            (click)="reportPost(post)"
+          >
+            {{ 'photoPost.report' | t }}
+          </ion-button>
           @if (canDeletePost(post)) {
             <ion-button fill="clear" size="small" color="medium" (click)="deletePost(post)">
               {{ 'photoPost.remove' | t }}

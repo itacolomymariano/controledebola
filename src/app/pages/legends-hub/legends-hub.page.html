@@ -15,9 +15,13 @@
     titleKey="coach.hint.legendTitle"
     bodyKey="coach.hint.legendBody"
   />
-  <ion-note class="ion-margin-bottom">
-    Cadastre atletas e times que marcaram a historia do futebol amador. Eles aparecem como sugestao nos perfis.
-  </ion-note>
+  @if (wizardTeam) {
+    <ion-note class="ion-margin-bottom">{{ 'coach.wizard.legendInactiveHubNote' | t }}</ion-note>
+  } @else {
+    <ion-note class="ion-margin-bottom">
+      Cadastre atletas e times que marcaram a historia do futebol amador. Eles aparecem como sugestao nos perfis.
+    </ion-note>
+  }
 
   <ion-searchbar
     class="playful-searchbar"
@@ -27,13 +31,13 @@
     debounce="300"
   ></ion-searchbar>
 
-  @if (hasSearchTerm && !loading && hasMatches) {
+  @if (!wizardTeam && hasSearchTerm && !loading && hasMatches) {
     <ion-note color="primary" class="ion-margin-bottom">
       Ja existe cadastro para "{{ search.trim() }}". Use a lista abaixo em vez de criar outro.
     </ion-note>
   }
 
-  @if (hasSearchTerm && !loading && !hasMatches) {
+  @if (!wizardTeam && hasSearchTerm && !loading && !hasMatches) {
     <ion-card>
       <ion-card-content>
         <p>Nenhuma lenda encontrada para "{{ search.trim() }}". Cadastre uma nova abaixo.</p>
@@ -41,14 +45,34 @@
     </ion-card>
   }
 
-  <div class="legend-actions">
-    <ion-button expand="block" (click)="openAthleteForm()">Cadastrar lenda (atleta)</ion-button>
-    <ion-button expand="block" fill="outline" (click)="openTeamForm()">Cadastrar lenda (time)</ion-button>
-  </div>
+  @if (wizardTeam && hasExactTeamMatch) {
+    <ion-note color="primary" class="ion-margin-bottom">
+      {{ 'coach.wizard.legendInactiveExactHit' | t: { term: search.trim() } }}
+    </ion-note>
+  }
+
+  @if (showExactMissCreate) {
+    <ion-card>
+      <ion-card-content>
+        <p>{{ 'coach.wizard.legendInactiveExactMiss' | t: { term: search.trim() } }}</p>
+        <ion-button expand="block" (click)="openTeamForm()">
+          {{ 'coach.wizard.legendInactiveCreateCta' | t }}
+        </ion-button>
+      </ion-card-content>
+    </ion-card>
+  }
+
+  @if (!wizardTeam) {
+    <div class="legend-actions">
+      <ion-button expand="block" (click)="openAthleteForm()">Cadastrar lenda (atleta)</ion-button>
+      <ion-button expand="block" fill="outline" (click)="openTeamForm()">Cadastrar lenda (time)</ion-button>
+    </div>
+  }
 
   @if (loading) {
     <ion-spinner name="crescent"></ion-spinner>
   } @else {
+    @if (!wizardTeam) {
     <h2>Atletas lendas</h2>
     @if (!athletes.length && !hasSearchTerm) {
       <ion-note>Nenhuma lenda de atleta cadastrada.</ion-note>
@@ -76,6 +100,7 @@
           </ion-item>
         }
       </ion-list>
+    }
     }
 
     <h2 class="ion-margin-top">Times lendas</h2>

@@ -13,3 +13,58 @@
 .legend-avatar--zoomable {
   cursor: pointer;
 }
+
+.profile-header h1,
+.profile-header p,
+.legend-fact p,
+.legend-card-title,
+.legend-roster-row {
+  color: var(--cb-playful-text);
+}
+
+.legend-fact {
+  margin: 0 0 12px;
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+
+  h3 {
+    margin: 0 0 2px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--cb-playful-text-muted);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.legend-card-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.legend-roster-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+
+  span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  small {
+    color: var(--cb-playful-text-muted);
+  }
+}

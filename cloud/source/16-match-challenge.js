@@ -1172,6 +1172,7 @@ Parse.Cloud.define('requestTeamMatchParticipation', async (request) => {
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', user)
+    .equalTo('role', 'athlete')
     .first({ useMasterKey: true });
   if (existingReg) {
     throw new Parse.Error(Parse.Error.DUPLICATE_VALUE, 'Voce ja esta inscrito neste confronto.');
@@ -1375,6 +1376,7 @@ Parse.Cloud.define('respondTeamMatchParticipation', async (request) => {
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', athlete)
+    .equalTo('role', 'athlete')
     .first({ useMasterKey: true });
   if (!existingReg) {
     try {

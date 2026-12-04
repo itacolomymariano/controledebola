@@ -209,6 +209,8 @@ Parse.Cloud.beforeSave(Parse.User, async (request) => {
       'signupSource',
       'signupUtmMedium',
       'signupUtmCampaign',
+      'restricted',
+      'platformModerator',
     ];
     for (const key of locked) {
       if (key === 'cpf' && request.object.isNew()) {

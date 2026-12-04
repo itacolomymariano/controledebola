@@ -65,6 +65,10 @@ export interface PeladaEvent {
   maxAthletesPerEvent?: number;
   /** Copiado da pelada ao carregar o evento. */
   allowTeamSplitAfterEventEnd?: boolean;
+  peladaRestricted?: boolean;
+  peladaAdminId?: string;
+  cancelledAt?: Date;
+  recurrenceGroupId?: string;
 }
 
 export interface PeladaEventListItem extends PeladaEvent {

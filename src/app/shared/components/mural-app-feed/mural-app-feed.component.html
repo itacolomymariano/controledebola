@@ -219,6 +219,35 @@
     }
   </app-playful-card>
 
+<app-playful-card [tone]="sectionTone('top-skilled-athletes')" class="mural-playful-ranking ion-margin-bottom">
+    <div class="mural-card-header-row">
+      <h2 class="mural-playful-ranking__title">{{ 'mural.app.top.skilledAthletes' | t }}</h2>
+      <app-mural-share-button
+        [context]="shareContext"
+        [cardTitle]="('mural.app.top.skilledAthletes' | t)"
+        ruleKey="mural.rule.atletasHabilidosos"
+      ></app-mural-share-button>
+    </div>
+    @if (filterCaption) {
+      <p class="mural-filter-line">{{ filterCaption }}</p>
+    }
+    @if (!skilledAthleteEntries().length) {
+      <ion-note>{{ 'mural.app.emptyRanking' | t }}</ion-note>
+    }
+    @for (entry of skilledAthleteEntries(); track entry.userId; let i = $index) {
+      <app-mural-rank-entry
+        [rank]="i + 1"
+        [userName]="entry.userName"
+        [avatarUrl]="entry.avatarUrl"
+        [badge]="badge('skilled_athlete', entry)"
+        [primaryPosition]="entry.primaryPosition"
+        [age]="entry.age"
+        [tone]="nestedTone(sectionTone('top-skilled-athletes'), i)"
+        [locationLine]="(entry | muralAthleteLocationLine) || ''"
+      ></app-mural-rank-entry>
+    }
+  </app-playful-card>
+
 @if (tab === 'peladas') {
   <ng-container [ngTemplateOutlet]="peladaTopCard"></ng-container>
 }

@@ -101,6 +101,10 @@ export class MuralHighlightsPanelComponent implements OnDestroy {
     return this.highlights?.melhorGoleiro?.sub30 ?? null;
   }
 
+  get eventMelhorHabilidoso(): MuralShowcaseEntry | null {
+    return this.highlights?.melhorHabilidoso?.sub30 ?? null;
+  }
+
   get eventCraque(): MuralShowcaseEntry | null {
     return this.highlights?.craque?.sub30 ?? null;
   }
@@ -124,6 +128,12 @@ export class MuralHighlightsPanelComponent implements OnDestroy {
     if (this.scope === 'app') return this.i18n.t('mural.highlights.goleiro.app');
     if (this.scope === 'event') return this.i18n.t('mural.highlights.goleiro.event');
     return this.i18n.t('mural.highlights.goleiro.pelada');
+  }
+
+  get melhorHabilidosoTitle(): string {
+    if (this.scope === 'app') return this.i18n.t('mural.highlights.habilidoso.app');
+    if (this.scope === 'event') return this.i18n.t('mural.highlights.habilidoso.event');
+    return this.i18n.t('mural.highlights.habilidoso.pelada');
   }
 
   get melhorJuizTitle(): string {

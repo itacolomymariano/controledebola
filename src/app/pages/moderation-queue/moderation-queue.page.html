@@ -1,0 +1,78 @@
+<ion-header>
+  <ion-toolbar color="danger">
+    <ion-buttons slot="start">
+      <ion-back-button [text]="'common.back' | t" defaultHref="/tabs/peladas"></ion-back-button>
+    </ion-buttons>
+    <ion-title>{{ 'moderation.title' | t }}</ion-title>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content class="ion-padding cb-playful-ion-content">
+  <app-playful-page>
+    <ion-note color="danger" class="moderation-urgent">{{ 'moderation.childSafety' | t }}</ion-note>
+
+    @if (loading) {
+      <div class="ion-text-center ion-padding">
+        <ion-spinner name="crescent"></ion-spinner>
+      </div>
+    }
+
+    @if (!loading && forbidden) {
+      <ion-note color="medium">{{ 'moderation.forbidden' | t }}</ion-note>
+    }
+
+    @if (!loading && !forbidden && !reports.length) {
+      <ion-note color="medium">{{ 'moderation.empty' | t }}</ion-note>
+    }
+
+    @if (!loading && !forbidden) {
+      @for (report of reports; track report.reportId) {
+        <app-playful-card tone="users" class="ion-margin-bottom">
+          <p class="moderation-flag">{{ 'moderation.urgent' | t }}</p>
+          @if (report.imageUrl) {
+            <img class="moderation-photo" [src]="report.imageUrl" alt="" />
+          } @else {
+            <p>{{ 'moderation.photoMissing' | t }}</p>
+          }
+          @if (report.caption) {
+            <p>{{ report.caption }}</p>
+          }
+          <p class="moderation-meta">
+            {{ 'moderation.author' | t: { name: report.authorName || '—' } }}
+          </p>
+          <p class="moderation-meta">
+            {{ 'moderation.reporter' | t: { name: report.reporterName || '—' } }}
+          </p>
+          @if (postedWhen(report)) {
+            <p class="moderation-meta">{{ postedWhen(report) }}</p>
+          }
+          <ion-button
+            expand="block"
+            color="danger"
+            [disabled]="busyId === report.reportId"
+            (click)="remove(report)"
+          >
+            {{ 'moderation.remove' | t }}
+          </ion-button>
+          <ion-button
+            expand="block"
+            fill="outline"
+            [disabled]="busyId === report.reportId"
+            (click)="keep(report)"
+          >
+            {{ 'moderation.keep' | t }}
+          </ion-button>
+          <ion-button
+            expand="block"
+            fill="clear"
+            color="warning"
+            [disabled]="busyId === report.reportId || !report.authorId"
+            (click)="restrict(report)"
+          >
+            {{ 'moderation.restrict' | t }}
+          </ion-button>
+        </app-playful-card>
+      }
+    }
+  </app-playful-page>
+</ion-content>

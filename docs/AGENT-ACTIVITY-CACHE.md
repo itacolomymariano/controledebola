@@ -2,7 +2,73 @@
 
 Documento vivo para acelerar intervencoes futuras. Complementa `AGENTS.md` e `docs/GUIA-CICLO-DE-VIDA-E-ARQUITETURA.md` — nao os substitui.
 
-**Ultima atualizacao:** 2026-11-30 (Play pública + Instagram)
+**Ultima atualizacao:** 2026-12-03 (release lojas 1.0.18 / AAB 425)
+
+### 2026-12-03 — Release lojas 1.0.18
+
+- **Play:** AAB assinado `versionCode` **425** / `2026.12.03.0425`, pacote `com.minhapelada.app`. Copia em `releases/app-release-2026.12.03.0425.aab` (gitignored). Gradle `signReleaseBundle` OK.
+- **Apple:** marketing **1.0.18** (trilha **1.0.17** fechada). Repo **425** → workflow `release-ipa` gera compilação **426**. Link no [IOS-APP-STORE-VERSION-SEQUENCE.md](IOS-APP-STORE-VERSION-SEQUENCE.md).
+- **Cloud:** este release inclui `cloud/main.js` novo (fotos, denúncia, eventos). Publicar no Back4App à parte; o AAB/IPA não faz esse deploy.
+- **Arquivos:** `package.json`, `.app-release-state.json`, `android/app/build.gradle`, `app-release.ts`.
+
+### 2026-12-03 — Fila de denúncias
+
+- **Quem:** `_User.platformModerator`, só Master Key no Back4App. Não é papel do cadastro.
+- **Alerta:** `reportPhotoPost` grava `ContentReport` e avisa os moderadores por push e caixa, sem a imagem. Rota `/moderation`.
+- **Tela:** ver a foto, apagar, manter ou restringir quem publicou (`restricted` + sem foto/comentário novo).
+- **Deploy:** publicar `cloud/main.js` e marcar `platformModerator` nas contas escolhidas.
+- **Arquivos:** `21-content-discipline.js`, `04-auth-signup.js`, `20-photo-posts.js`, `moderation-queue`, menu.
+
+### 2026-12-03 — Reações, comentário e denúncia nas fotos
+
+- **Onde:** `app-photo-gallery` em time lenda, atleta lenda, time em atividade, momentos do atleta e mural do evento. Cartão em uma coluna.
+- **Cloud:** `setPhotoReaction` em qualquer galeria; `addPhotoComment` / `deletePhotoComment`; `listPhotoPosts` omite foto já denunciada pelo usuário. Evento continua exigindo confirmação. CLP de `PhotoComment` em `configurePhotoPostClassPermissions`.
+- **Denúncia:** alerta explica e pede confirmação antes de `reportPhotoPost`.
+- **Deploy:** publicar `cloud/main.js` e rodar de novo `configurePhotoPostClassPermissions`.
+- **Arquivos:** `20-photo-posts.js`, `21-content-discipline.js`, `photo-gallery`, `photo-post.service`.
+
+### 2026-12-02 — Abas de Times e fichas coloridas
+
+- **Abas:** `peladas.teamKindLegend` virou Lendas / Legends / Leyendas. `.directory-segment` em `home-directory.page.scss` e `search.page.scss` usa fonte 0.68rem, sem caixa alta, para os três títulos caberem no celular.
+- **Fichas:** `legend-team-view`, `legend-athlete-view` e `team-profile` usam `cb-playful-ion-content`, `app-playful-page` e `app-playful-card` (tons times, peladas, users; confrontos no desempenho do time em atividade). Formulários não mudaram.
+- **Sem Cloud.**
+
+### 2026-12-02 — Restrito, recorrencia, cancelar, prorrogar, reacoes
+
+- **Restrito:** `Pelada.restricted` (config da pelada; lista publica esconde de quem nao e admin/socio ativo) e `_User.restricted` (Meus dados; busca, diretorio e perfil publico). Mural escopo `app` ignora esses resultados e eventos `cancelledAt`. Murais da pelada e do evento seguem iguais.
+- **Eventos:** `createPeladaEventSeries`, `deleteFutureRecurringPeladaEvents`, `cancelPeladaEvent`, `reschedulePeladaEvent` em `09-events-registrations.js`. Push e `AppMessage` de cancelar/prorrogar continuam no `afterSave` de `03-push-notifications.js`. Exclusao da serie avisa confirmados antes de apagar.
+- **Fotos:** `setPhotoReaction` e barra no mural do evento (`#event-photos`); atalho na ficha para quem esta confirmado. CLP: `configurePhotoPostClassPermissions` (inclui `PhotoReaction`).
+- **Deploy:** `npm run build:cloud` e publicar `cloud/main.js`. REST `configurePhotoPostClassPermissions`.
+- **Arquivos:** `10-pelada.js`, `07-mural.js`, `11-profiles-search.js`, `02-core.js`, `09-events-registrations.js`, `17-team-match-stats.js`, `20-photo-posts.js`, event-create/event-detail, account-edit, pelada-detail.
+
+### 2026-11-30 — Apelido unico por participante no evento
+
+- **Regra:** o mesmo usuario pode ter outra inscricao no mesmo evento (pelada ou confronto) com papel diferente e o mesmo apelido. A critica de apelido vale para outro usuario ou participante anonimo. O mesmo papel continua bloqueado.
+- **Cloud:** `assertEventRegistrationApelidoAndRole` no `beforeSave` de `EventRegistration` (`09-events-registrations.js`, chamado em `10-pelada.js`). Convite suplementar, convocacao e pedido/aceite de confronto so olham o papel pedido.
+- **App:** `registration.service`, formulario de inscricao, aceite de convite e ficha do evento (portas pelo papel, CTA enquanto houver papel livre, cancelar pede o papel se houver mais de um).
+- **Deploy:** `npm run build:cloud` gerado; publicar `cloud/main.js` no Back4App.
+- **Fora:** listas, mural, voto e portaria que fazem `user + event` com `.first()` sem papel.
+
+### 2026-11-30 — Wizard: time inativo e atleta lenda
+
+- **Onde:** tour de primeiro uso, depois do perfil de atleta e antes de pelada/time ativo (`wizard-tour.model.ts`, `wizard-tour.service.ts`).
+- **Fluxo:** dono/presidente ou ex-atleta abre o hub `/legends?wizard=legendTeam`. Nome exato → pedido de elenco. Sem termo exato → cadastro com vínculo pré-preenchido. Não nas duas → `/legends/athlete/new`. Flag `wizard_tour_legend_prompt_done` por usuário.
+- **Sem Cloud nova.** Presidência de time já cadastrado continua sendo pedido de participação, não transferência.
+- **Pendente:** smoke no primeiro acesso (Sim/Não, busca com parecido e com nome exato).
+
+### 2026-11-30 — Play pública na busca: aviso de análise removido
+
+- **Evidência:** busca “controle de bola” na Google Play mostra o app logo após os patrocinados, com “Instalado”.
+- **Site:** `download.astro`, guia `01-primeiros-passos.mdx` e `docs/GUIA-PRATICO-APP.md` passam a dizer que Android e iPhone instalam nas lojas.
+- **Doc:** [`ASO-E-CONTEUDO-DIVULGACAO.md`](ASO-E-CONTEUDO-DIVULGACAO.md) — mensagem de grupo e post de lançamento sem “em análise”.
+- **Pendente humano:** publicar `controledebolasite`; colar ASO nas lojas; postar o lançamento.
+
+### 2026-11-30 — Divulgação: texto de busca, link no mural, avaliação sem prêmio
+
+- **App:** legenda do convite com pelada/rachão/society e `#ControleDeBolaApp` (i18n). Card do mural leva a `/app?utm_source=mural`. `StoreReviewPromptService` pede nota pelo plugin oficial, intervalo 120 dias, sem recompensa. Plugin `@capacitor-community/in-app-review` já entrou no `cap sync android`; o iOS recebe no próximo build do workflow.
+- **Site:** home com botão “Baixar o app”; meta e `/app` com as palavras de busca; download e guia sem passo de APK; página de Recife cita rachão e society. O aviso de análise saiu na entrada acima.
+- **Doc:** [`ASO-E-CONTEUDO-DIVULGACAO.md`](ASO-E-CONTEUDO-DIVULGACAO.md) — textos de loja, posts e mensagem de grupo.
+- **Pendente humano:** colar ASO nas lojas; publicar o site; postar no Instagram.
 
 ### 2026-11-30 — Play pública + Instagram
 

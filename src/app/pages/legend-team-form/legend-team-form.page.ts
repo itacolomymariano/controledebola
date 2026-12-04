@@ -10,9 +10,11 @@ import {
   LegendSuggestion,
   LegendTeamRelationship,
 } from '../../core/models/amateur-legend.model';
+import { LEGEND_TEAM_SEARCH_STEP_ID } from '../../core/models/wizard-tour.model';
 import { AuthService } from '../../core/services/auth.service';
 import { AmateurLegendService } from '../../core/services/amateur-legend.service';
 import { I18nService } from '../../core/services/i18n.service';
+import { WizardTourService } from '../../core/services/wizard-tour.service';
 import {
   cancelLegendFormNavigation,
   finishLegendFormNavigation,
@@ -68,7 +70,8 @@ export class LegendTeamFormPage {
     private readonly route: ActivatedRoute,
     private readonly loadingCtrl: LoadingController,
     private readonly alertCtrl: AlertController,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly wizardTour: WizardTourService
   ) {}
 
   get isEditMode(): boolean {
@@ -100,13 +103,8 @@ export class LegendTeamFormPage {
     }
 
     this.editId = null;
-    const name = String(this.route.snapshot.queryParamMap.get('name') || '').trim();
-    const apelido = String(this.route.snapshot.queryParamMap.get('apelido') || '').trim();
-    if (name || apelido) {
-      this.form.patchValue({
-        name: name || apelido,
-        apelido: apelido || name,
-      });
+    if (!this.form.dirty) {
+      this.applyCreateQuery();
     }
   }
 
@@ -222,6 +220,9 @@ export class LegendTeamFormPage {
         return;
       }
       const created = await this.legendService.createTeam(payload);
+      if (this.route.snapshot.queryParamMap.get('wizard') === 'legendTeam') {
+        this.wizardTour.completeStepById(LEGEND_TEAM_SEARCH_STEP_ID);
+      }
       finishLegendFormNavigation(this.router, this.route, created.apelido || created.name);
     } catch (error: unknown) {
       await this.showError(parseErrorMessage(error));
@@ -229,6 +230,35 @@ export class LegendTeamFormPage {
       this.saving = false;
       await loading.dismiss();
     }
+  }
+
+  private applyCreateQuery(): void {
+    const map = this.route.snapshot.queryParamMap;
+    const name = String(map.get('name') || '').trim();
+    const apelido = String(map.get('apelido') || '').trim();
+    const relationship = String(map.get('relationship') || '').trim();
+    const patch: { name?: string; apelido?: string; relationship?: LegendTeamRelationship } = {};
+    if (name || apelido) {
+      patch.name = name || apelido;
+      patch.apelido = apelido || name;
+    }
+    if (this.isTeamRelationship(relationship)) {
+      patch.relationship = relationship;
+    }
+    if (Object.keys(patch).length) {
+      this.form.patchValue(patch);
+    }
+    if (relationship === 'presidente') {
+      const userId = this.auth.getCurrentUser()?.id;
+      if (userId) {
+        this.presidentUserId = userId;
+        this.presidentLabel = this.auth.getDisplayName();
+      }
+    }
+  }
+
+  private isTeamRelationship(value: string): value is LegendTeamRelationship {
+    return LEGEND_TEAM_RELATIONSHIP_OPTIONS.some((option) => option.value === value);
   }
 
   private async loadForEdit(id: string): Promise<void> {

@@ -11,6 +11,8 @@ import { AuthService } from '../../core/services/auth.service';
 import { AmateurLegendService } from '../../core/services/amateur-legend.service';
 import { LegendTeamJoinRequestService } from '../../core/services/legend-team-join-request.service';
 import { I18nService } from '../../core/services/i18n.service';
+import { WizardTourService } from '../../core/services/wizard-tour.service';
+import { LEGEND_TEAM_SEARCH_STEP_ID } from '../../core/models/wizard-tour.model';
 import { ImageLightboxService } from '../../core/services/image-lightbox.service';
 import { parseErrorMessage } from '../../core/utils/parse-error.util';
 import {
@@ -32,6 +34,7 @@ export class LegendTeamViewPage {
   errorMessage = '';
   joinBusy = false;
   pendingJoin = false;
+  wizardJoin = false;
   teamReturn: TeamProfileReturnState | null = null;
 
   constructor(
@@ -44,6 +47,7 @@ export class LegendTeamViewPage {
     private readonly toastCtrl: ToastController,
     private readonly i18n: I18nService,
     private readonly imageLightbox: ImageLightboxService,
+    private readonly wizardTour: WizardTourService,
     private readonly cdr: ChangeDetectorRef
   ) {}
 
@@ -79,6 +83,7 @@ export class LegendTeamViewPage {
 
   ionViewWillEnter(): void {
     this.teamReturn = consumeTeamProfileReturnState();
+    this.wizardJoin = this.route.snapshot.queryParamMap.get('wizard') === 'legendJoin';
     const id = this.route.snapshot.paramMap.get('id') ?? '';
     void this.load(id);
   }
@@ -137,6 +142,9 @@ export class LegendTeamViewPage {
     try {
       await this.joinService.request(teamId);
       this.pendingJoin = true;
+      if (this.wizardJoin) {
+        this.wizardTour.completeStepById(LEGEND_TEAM_SEARCH_STEP_ID);
+      }
       const toast = await this.toastCtrl.create({
         message: 'Pedido enviado aos responsaveis pelo time lenda.',
         duration: 2500,

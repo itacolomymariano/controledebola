@@ -1,0 +1,25 @@
+.moderation-urgent {
+  display: block;
+  margin-bottom: 12px;
+  white-space: pre-wrap;
+}
+
+.moderation-flag {
+  margin: 0 0 8px;
+  font-weight: 700;
+  color: var(--ion-color-danger);
+}
+
+.moderation-photo {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #111;
+}
+
+.moderation-meta {
+  margin: 6px 0;
+  font-size: 0.85rem;
+}

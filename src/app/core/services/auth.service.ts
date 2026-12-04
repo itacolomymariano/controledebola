@@ -56,6 +56,7 @@ export interface UpdateUserAccountPayload {
   favoriteAmateurTeam?: string;
   showPhoneInProfile?: boolean;
   showEmailInProfile?: boolean;
+  restricted?: boolean;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -555,6 +556,7 @@ export class AuthService {
         favoriteAmateurTeam: payload.favoriteAmateurTeam?.trim() ?? '',
         showPhoneInProfile: !!payload.showPhoneInProfile,
         showEmailInProfile: !!payload.showEmailInProfile,
+        restricted: !!payload.restricted,
       });
       await user.fetch();
       await this.ensureUserAvatarUrlPublished(user);

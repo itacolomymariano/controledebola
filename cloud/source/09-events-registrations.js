@@ -16,6 +16,66 @@ function getRegistrationUserId(registration) {
   return user && user.id ? String(user.id) : '';
 }
 
+function registrationAccountUserId(registration) {
+  const user = registration.get('user');
+  if (user && (user.id || user.objectId)) {
+    return String(user.id || user.objectId);
+  }
+  const explicit = String(registration.get('participantUserId') || '').trim();
+  if (explicit && explicit.indexOf('anon_') !== 0) {
+    return explicit;
+  }
+  return '';
+}
+
+async function assertEventRegistrationApelidoAndRole(registration) {
+  const eventPtr = registration.get('event');
+  if (!eventPtr || !eventPtr.id) {
+    return;
+  }
+
+  const user = registration.get('user');
+  const userId = registrationAccountUserId(registration);
+  const role = String(registration.get('role') || '').trim();
+  const apelido = String(registration.get('apelido') || '').trim();
+
+  if (user && userId && role) {
+    const sameRole = await new Parse.Query('EventRegistration')
+      .equalTo('event', eventPtr)
+      .equalTo('user', user)
+      .equalTo('role', role)
+      .first({ useMasterKey: true });
+    if (sameRole && sameRole.id !== registration.id) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        'Voce ja esta inscrito neste papel neste evento.'
+      );
+    }
+  }
+
+  if (!apelido) {
+    return;
+  }
+
+  const rows = await new Parse.Query('EventRegistration')
+    .equalTo('event', eventPtr)
+    .equalTo('apelido', apelido)
+    .include('user')
+    .limit(50)
+    .find({ useMasterKey: true });
+
+  for (const row of rows) {
+    if (registration.id && row.id === registration.id) {
+      continue;
+    }
+    const rowUserId = registrationAccountUserId(row);
+    if (userId && rowUserId && rowUserId === userId) {
+      continue;
+    }
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Apelido ja utilizado neste evento.');
+  }
+}
+
 async function loadActiveSocioUserIdsForEvent(event) {
   const pelada = event.get('pelada');
   if (!pelada || !pelada.id) {
@@ -1435,11 +1495,12 @@ Parse.Cloud.define('createSupplementaryEventInvitation', async (request) => {
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', invitedUser)
+    .equalTo('role', requiredRole)
     .first({ useMasterKey: true });
   if (existingReg) {
     throw new Parse.Error(
       Parse.Error.VALIDATION_ERROR,
-      'Este usuario ja esta inscrito neste evento.'
+      'Este usuario ja esta inscrito neste papel neste evento.'
     );
   }
 
@@ -1882,6 +1943,7 @@ async function createTeamMatchInvitation(event, invitedUserId, invitedBy, teamSi
   const existingReg = await new Parse.Query('EventRegistration')
     .equalTo('event', event)
     .equalTo('user', invitedUser)
+    .equalTo('role', 'athlete')
     .first({ useMasterKey: true });
   if (existingReg) return null;
 
@@ -2479,4 +2541,391 @@ Parse.Cloud.define('listTeamMatchInboxNotices', async (request) => {
   query.limit(30);
   const rows = await query.find({ useMasterKey: true });
   return rows.map(mapTeamMatchEventRow);
+});
+
+const PELADA_SERIES_MAX_DATES = 12;
+const PELADA_RESCHEDULE_MIN_DELTA_MS = 15 * 60 * 1000;
+
+function peladaSeriesAddressKey(address) {
+  const row = address && typeof address === 'object' ? address : {};
+  const lat = Number(row.latitude);
+  const lng = Number(row.longitude);
+  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    return `geo:${lat.toFixed(4)}:${lng.toFixed(4)}`;
+  }
+  return [row.street, row.neighborhood, row.city, row.state, row.zipCode]
+    .map((part) => String(part || '').trim().toLowerCase())
+    .join('|');
+}
+
+function peladaSeriesComplementKey(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+async function findPeladaSeriesLocationConflict(start, end, address, complement) {
+  const query = new Parse.Query('Event');
+  query.lessThan('startTime', end);
+  query.greaterThan('endTime', start);
+  query.notEqualTo('isFinished', true);
+  query.limit(80);
+  const rows = await query.find({ useMasterKey: true });
+  const key = peladaSeriesAddressKey(address);
+  const complementKey = peladaSeriesComplementKey(complement);
+  for (const row of rows) {
+    if (row.get('cancelledAt')) continue;
+    if (peladaSeriesAddressKey(row.get('address') || {}) !== key) continue;
+    if (peladaSeriesComplementKey(row.get('locationComplement')) !== complementKey) continue;
+    return row;
+  }
+  return null;
+}
+
+function shiftDateField(event, field, deltaMs) {
+  const value = event.get(field);
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    event.set(field, new Date(value.getTime() + deltaMs));
+  }
+}
+
+async function assertPeladaOrEventAdmin(user, event) {
+  if (typeof assertCanNotifyEventParticipants === 'function') {
+    await assertCanNotifyEventParticipants(user, event);
+    return;
+  }
+  throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Sem permissao para alterar este evento.');
+}
+
+function peladaEventStillAhead(event) {
+  if (!event || event.get('isFinished') || event.get('cancelledAt')) return false;
+  const start = event.get('startTime');
+  return start instanceof Date && start.getTime() > Date.now();
+}
+
+Parse.Cloud.define('createPeladaEventSeries', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+
+  const peladaId = String(request.params.peladaId || '').trim();
+  const name = String(request.params.name || '').trim();
+  const type = String(request.params.type || 'pelada');
+  const slots = Array.isArray(request.params.slots) ? request.params.slots : [];
+  if (!peladaId || name.length < 2) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a pelada e o nome do evento.');
+  }
+  if (type === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Recorrencia vale para eventos da pelada.');
+  }
+  if (!slots.length || slots.length > PELADA_SERIES_MAX_DATES) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe de 1 a 12 datas.');
+  }
+
+  const pelada = await new Parse.Query('Pelada').get(peladaId, { useMasterKey: true });
+  const peladaAdmin = pelada.get('admin');
+  if (!peladaAdmin || peladaAdmin.id !== user.id) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'Apenas o administrador da pelada pode criar eventos.'
+    );
+  }
+
+  const address = request.params.address || {};
+  const locationComplement = String(request.params.locationComplement || '').trim();
+  const participationFee = Math.max(0, Number(request.params.participationFee || 0));
+  const pixKey1 = String(request.params.pixKey1 || '').trim();
+  const pixKey2 = String(request.params.pixKey2 || '').trim();
+  const pixKey3 = String(request.params.pixKey3 || '').trim();
+  if (participationFee > 0 && !pixKey1 && !pixKey2 && !pixKey3) {
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      'Informe ao menos uma chave PIX quando houver valor de participacao.'
+    );
+  }
+
+  const parsedSlots = slots.map((slot) => {
+    const startTime = new Date(slot && slot.startTime);
+    const endTime = new Date(slot && slot.endTime);
+    if (Number.isNaN(startTime.getTime()) || Number.isNaN(endTime.getTime()) || endTime <= startTime) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Cada data precisa de inicio e fim validos.');
+    }
+    if (startTime.getTime() <= Date.now()) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'As datas da serie precisam estar no futuro.');
+    }
+    return {
+      startTime,
+      endTime,
+      registrationOpensAt: slot.registrationOpensAt ? new Date(slot.registrationOpensAt) : new Date(),
+      registrationClosesAt: slot.registrationClosesAt ? new Date(slot.registrationClosesAt) : startTime,
+    };
+  });
+
+  for (let i = 0; i < parsedSlots.length; i += 1) {
+    for (let j = i + 1; j < parsedSlots.length; j += 1) {
+      const a = parsedSlots[i];
+      const b = parsedSlots[j];
+      if (a.startTime < b.endTime && b.startTime < a.endTime) {
+        throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'As datas da serie se sobrepoem.');
+      }
+    }
+  }
+
+  for (const slot of parsedSlots) {
+    const conflict = await findPeladaSeriesLocationConflict(
+      slot.startTime,
+      slot.endTime,
+      address,
+      locationComplement
+    );
+    if (conflict) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        `Ja existe o evento "${conflict.get('name') || 'evento'}" no mesmo local e horario.`
+      );
+    }
+  }
+
+  const recurrenceGroupId = parsedSlots.length > 1 ? `series_${Date.now()}_${user.id}` : '';
+  const freshUser = await new Parse.Query(Parse.User).get(user.id, { useMasterKey: true });
+  const adminName =
+    freshUser.get('apelido') || freshUser.get('name') || freshUser.getUsername() || 'Administrador';
+  const createdIds = [];
+
+  for (const slot of parsedSlots) {
+    const event = new Parse.Object('Event');
+    event.set('pelada', pelada);
+    event.set('name', name);
+    event.set('type', type === 'racha' ? 'racha' : 'pelada');
+    event.set('startTime', slot.startTime);
+    event.set('endTime', slot.endTime);
+    event.set('address', address);
+    event.set('locationComplement', locationComplement);
+    event.set('admin', freshUser);
+    event.set('adminUserId', freshUser.id);
+    event.set('adminApelido', freshUser.get('apelido') || '');
+    event.set('adminName', adminName);
+    if (freshUser.get('avatarUrl')) event.set('adminAvatarUrl', freshUser.get('avatarUrl'));
+    event.set('readOnlyAt', new Date(slot.endTime.getTime() + 2 * 60 * 60 * 1000));
+    event.set('registrationOpensAt', slot.registrationOpensAt);
+    event.set('registrationClosesAt', slot.registrationClosesAt);
+    event.set('useArrivalOrderForTeams', !!request.params.useArrivalOrderForTeams);
+    event.set('participationFee', participationFee);
+    event.set('pixKey1', pixKey1);
+    event.set('pixKey2', pixKey2);
+    event.set('pixKey3', pixKey3);
+    event.set('gateTicketControlEnabled', !!request.params.gateTicketControlEnabled);
+    if (recurrenceGroupId) event.set('recurrenceGroupId', recurrenceGroupId);
+    await event.save(null, { useMasterKey: true });
+    createdIds.push(event.id);
+    if (typeof notifyNewPeladaEvent === 'function') {
+      try {
+        await notifyNewPeladaEvent(event);
+      } catch (error) {
+        console.error('notifyNewPeladaEvent series failed', error);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    recurrenceGroupId: recurrenceGroupId || undefined,
+    eventIds: createdIds,
+    count: createdIds.length,
+  };
+});
+
+async function registrationBlocksRecurringDelete(registration) {
+  if (registration.get('paymentConfirmed')) return 'pagamento confirmado';
+  if (registration.get('gateTicketEntryAt')) return 'ingresso ja utilizado';
+  return '';
+}
+
+async function notifyDeletedPeladaEvent(event, actor) {
+  const audience =
+    typeof collectConfirmedParticipantUserIdsForEvent === 'function'
+      ? await collectConfirmedParticipantUserIdsForEvent(event)
+      : [];
+  if (!audience.length) return;
+  const eventName = event.get('name') || 'evento';
+  const body = `O evento "${eventName}" foi excluido antes de acontecer.`;
+  const pelada = event.get('pelada');
+  const peladaId = pelada && pelada.id ? pelada.id : '';
+  if (typeof sendPushToUsers === 'function') {
+    await sendPushToUsers(
+      audience,
+      {
+        title: 'Evento excluido',
+        alert: body,
+        data: { type: 'event_cancelled', eventId: event.id, peladaId },
+      },
+      { throwOnError: false }
+    );
+  }
+  if (typeof createAppMessages === 'function') {
+    await createAppMessages(audience, {
+      senderId: actor && actor.id ? actor.id : '',
+      kind: 'event_cancelled',
+      title: 'Evento excluido',
+      body,
+      relatedClass: 'Event',
+      relatedId: event.id,
+      actionRoute: peladaId ? `/pelada/${peladaId}` : '/tabs/peladas',
+    });
+  }
+}
+
+Parse.Cloud.define('deleteFutureRecurringPeladaEvents', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const eventId = String(request.params.eventId || '').trim();
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'eventId obrigatorio.');
+  }
+  const anchor = await new Parse.Query('Event').include('pelada').get(eventId, { useMasterKey: true });
+  if (anchor.get('type') === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Exclusao em serie vale para eventos da pelada.');
+  }
+  await assertPeladaOrEventAdmin(user, anchor);
+  const groupId = String(anchor.get('recurrenceGroupId') || '').trim();
+  if (!groupId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Este evento nao faz parte de uma serie.');
+  }
+
+  const siblings = await new Parse.Query('Event')
+    .equalTo('recurrenceGroupId', groupId)
+    .limit(PELADA_SERIES_MAX_DATES)
+    .find({ useMasterKey: true });
+
+  const deletedIds = [];
+  const blocked = [];
+  for (const event of siblings) {
+    if (!peladaEventStillAhead(event)) continue;
+    const regs = await new Parse.Query('EventRegistration')
+      .equalTo('event', event)
+      .limit(500)
+      .find({ useMasterKey: true });
+    let blockReason = '';
+    for (const registration of regs) {
+      blockReason = await registrationBlocksRecurringDelete(registration);
+      if (blockReason) break;
+    }
+    if (blockReason) {
+      blocked.push({
+        eventId: event.id,
+        name: event.get('name') || 'evento',
+        reason: blockReason,
+      });
+      continue;
+    }
+    try {
+      await notifyDeletedPeladaEvent(event, user);
+    } catch (error) {
+      console.error('notifyDeletedPeladaEvent failed', error);
+    }
+    if (regs.length) {
+      await Parse.Object.destroyAll(regs, { useMasterKey: true });
+    }
+    await event.destroy({ useMasterKey: true });
+    deletedIds.push(event.id);
+  }
+
+  return { ok: true, deletedIds, blocked };
+});
+
+Parse.Cloud.define('cancelPeladaEvent', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const eventId = String(request.params.eventId || '').trim();
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'eventId obrigatorio.');
+  }
+  const event = await new Parse.Query('Event').include('pelada').get(eventId, { useMasterKey: true });
+  if (event.get('type') === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Use o cancelamento de confronto.');
+  }
+  await assertPeladaOrEventAdmin(user, event);
+  if (event.get('cancelledAt') || event.get('isFinished')) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Este evento ja foi encerrado ou cancelado.');
+  }
+  const start = event.get('startTime');
+  if (!(start instanceof Date) || start.getTime() <= Date.now()) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'So e possivel cancelar um evento que ainda nao comecou.');
+  }
+  const reason = String(request.params.reason || '').trim().slice(0, 220);
+  event.set('cancelledAt', new Date());
+  event.set('isFinished', true);
+  event.set('lastScheduleChangeAt', new Date());
+  event.set('lastScheduleChangeBy', user);
+  if (reason) event.set('lastScheduleChangeReason', reason);
+  await event.save(null, { useMasterKey: true });
+  return { ok: true, eventId: event.id };
+});
+
+Parse.Cloud.define('reschedulePeladaEvent', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const eventId = String(request.params.eventId || '').trim();
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'eventId obrigatorio.');
+  }
+  const event = await new Parse.Query('Event').include('pelada').get(eventId, { useMasterKey: true });
+  if (event.get('type') === 'team_match') {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Use a remarcacao de confronto.');
+  }
+  await assertPeladaOrEventAdmin(user, event);
+  if (!peladaEventStillAhead(event)) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'So e possivel prorrogar um evento que ainda nao comecou.');
+  }
+  const oldStart = event.get('startTime');
+  const oldEnd = event.get('endTime');
+  const newStart = new Date(request.params.startTime);
+  if (!(oldStart instanceof Date) || !(oldEnd instanceof Date) || Number.isNaN(newStart.getTime())) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a nova data.');
+  }
+  if (newStart.getTime() <= Date.now()) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'A nova data precisa estar no futuro.');
+  }
+  const delta = newStart.getTime() - oldStart.getTime();
+  if (Math.abs(delta) < PELADA_RESCHEDULE_MIN_DELTA_MS) {
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      'A nova data precisa diferir pelo menos 15 minutos.'
+    );
+  }
+  const newEnd = new Date(oldEnd.getTime() + delta);
+  const conflict = await findPeladaSeriesLocationConflict(
+    newStart,
+    newEnd,
+    event.get('address') || {},
+    event.get('locationComplement') || ''
+  );
+  if (conflict && conflict.id !== event.id) {
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      `Ja existe o evento "${conflict.get('name') || 'evento'}" no mesmo local e horario.`
+    );
+  }
+  const reason = String(request.params.reason || '').trim().slice(0, 220);
+  event.set('startTime', newStart);
+  event.set('endTime', newEnd);
+  event.set('readOnlyAt', new Date(newEnd.getTime() + 2 * 60 * 60 * 1000));
+  shiftDateField(event, 'registrationOpensAt', delta);
+  shiftDateField(event, 'registrationClosesAt', delta);
+  shiftDateField(event, 'votingOpensAt', delta);
+  shiftDateField(event, 'votingClosesAt', delta);
+  shiftDateField(event, 'sumulaOpensAt', delta);
+  shiftDateField(event, 'sumulaClosesAt', delta);
+  shiftDateField(event, 'scoutApontamentoOpensAt', delta);
+  shiftDateField(event, 'scoutApontamentoClosesAt', delta);
+  event.set('lastScheduleChangeAt', new Date());
+  event.set('lastScheduleChangeBy', user);
+  if (reason) event.set('lastScheduleChangeReason', reason);
+  await event.save(null, { useMasterKey: true });
+  return { ok: true, eventId: event.id, startTime: newStart.toISOString() };
 });

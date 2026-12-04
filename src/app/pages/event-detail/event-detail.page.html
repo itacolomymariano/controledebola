@@ -22,6 +22,11 @@
     <ion-note class="scroll-hint ion-margin-bottom" color="medium">
       {{ 'eventDetail.scrollHint' | t }}
     </ion-note>
+    @if (event.cancelledAt) {
+      <ion-note color="danger" class="ion-margin-bottom">
+        {{ 'eventDetail.schedule.cancelledBanner' | t }}
+      </ion-note>
+    }
     <app-event-detail-overview [viewModel]="eventOverview">
       @if (event.peladaName && event.type !== 'team_match') {
         <ion-button peladaLink fill="clear" size="small" (click)="openPelada()">
@@ -488,6 +493,7 @@
         [canVote]="canVote"
         [votesSubmitted]="votesSubmitted"
         [voteScores]="voteScores"
+        [skillVoteScores]="skillVoteScores"
         [voteScoreOptions]="voteScoreOptions"
         [scoreTenRemaining]="muralScoreTenRemaining"
         [savingVotes]="savingVotes"
@@ -615,7 +621,7 @@
       <ion-button
         expand="block"
         class="participate-footer-button"
-        (click)="participate()"
+        (click)="openEventRegister()"
       >
         {{ 'eventDetail.participate' | t }}
       </ion-button>

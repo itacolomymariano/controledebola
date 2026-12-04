@@ -18,6 +18,30 @@ ion-fab {
   margin-bottom: 8px;
   --background: var(--cb-playful-card-muted);
   border-radius: var(--cb-playful-radius-sm);
+
+  ion-segment-button {
+    min-width: 0;
+    min-height: 2.4rem;
+    height: auto;
+    --padding-start: 2px;
+    --padding-end: 2px;
+    font-size: 0.68rem;
+    text-transform: none;
+
+    &::part(native) {
+      font-size: 0.68rem;
+      text-transform: none;
+    }
+  }
+
+  ion-label {
+    font-size: 0.68rem;
+    line-height: 1.15;
+    white-space: normal;
+    text-align: center;
+    overflow: visible;
+    text-overflow: unset;
+  }
 }
 
 .playful-searchbar {

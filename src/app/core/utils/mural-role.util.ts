@@ -5,6 +5,14 @@ export function isGoalkeeperPosition(position?: string | null): boolean {
   return (position ?? '').trim().toLowerCase() === 'goleiro';
 }
 
+/** Atleta de linha elegivel para votacao de habilidade (nao goleiro). */
+export function isLineAthleteForSkillVote(
+  role: ProfileRole | string,
+  primaryPosition?: string | null
+): boolean {
+  return role === 'athlete' && !isGoalkeeperPosition(primaryPosition);
+}
+
 export function profileRoleToMuralRole(role: ProfileRole): MuralTargetRole | null {
   switch (role) {
     case 'athlete':

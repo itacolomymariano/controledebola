@@ -197,7 +197,11 @@
           }
         </app-playful-card>
 
-        <app-playful-card [tone]="muralPlayfulToneForSection('event-hub')" class="ion-margin-bottom">
+        <app-playful-card
+          id="event-photos"
+          [tone]="muralPlayfulToneForSection('event-hub')"
+          class="ion-margin-bottom"
+        >
           <h2 class="mural-event-hub__title">{{ 'photoPost.gamePhotosTitle' | t }}</h2>
           <p class="mural-event-hub__subtitle">{{ 'photoPost.galleryTitle' | t }}</p>
           <app-photo-gallery subjectKind="event" [subjectId]="eventId"></app-photo-gallery>
@@ -249,6 +253,9 @@
         <app-playful-card tone="confrontos" class="ion-margin-bottom" [interactive]="true" (activate)="pushView('top10-athlete')">
           <h2 class="mural-event-hub__title">{{ 'eventMural.view.top10Athlete' | t }}</h2>
         </app-playful-card>
+        <app-playful-card tone="users" class="ion-margin-bottom" [interactive]="true" (activate)="pushView('top10-skilled-athlete')">
+          <h2 class="mural-event-hub__title">{{ 'eventMural.view.top10SkilledAthlete' | t }}</h2>
+        </app-playful-card>
         <app-playful-card tone="peladas" class="ion-margin-bottom" [interactive]="true" (activate)="pushView('top10-goalkeeper')">
           <h2 class="mural-event-hub__title">{{ 'eventMural.view.top10Goalkeeper' | t }}</h2>
         </app-playful-card>
@@ -260,6 +267,12 @@
 
       @case ('top10-athlete') {
         @if (rankingSectionForRole('athlete'); as section) {
+          <ng-container *ngTemplateOutlet="rankingCard; context: { section: section }"></ng-container>
+        }
+      }
+
+      @case ('top10-skilled-athlete') {
+        @if (rankingSectionForRole('skilled_athlete'); as section) {
           <ng-container *ngTemplateOutlet="rankingCard; context: { section: section }"></ng-container>
         }
       }

@@ -2,12 +2,12 @@
   <ion-card-header>
     <div class="event-panel-header">
       <div>
-        <ion-card-title>Votacao do evento</ion-card-title>
+        <ion-card-title>{{ 'eventDetail.voting.panelTitle' | t }}</ion-card-title>
         <ion-card-subtitle>{{ 'eventDetail.voting.subtitle' | t }}</ion-card-subtitle>
       </div>
       <ion-button fill="clear" size="small" class="event-panel-back" (click)="back.emit()">
         <ion-icon slot="start" name="arrow-back-outline"></ion-icon>
-        Voltar
+        {{ 'common.back' | t }}
       </ion-button>
     </div>
   </ion-card-header>
@@ -62,8 +62,46 @@
           </ion-item>
         }
       </ion-list>
+
+      @if (skillVotingTargets.length) {
+        <h4 class="event-voting-section-title">{{ 'eventDetail.voting.skilledSection' | t }}</h4>
+        <ion-note color="medium" class="ion-padding-bottom">
+          {{ 'eventDetail.voting.skilledHint' | t }}
+        </ion-note>
+        <ion-list lines="none" class="playful-elevated-list">
+          @for (participant of skillVotingTargets; track participant.objectId) {
+            <ion-item>
+              <app-user-avatar
+                slot="start"
+                [avatarUrl]="participant.avatarUrl"
+                [alt]="participant.apelido"
+                size="md"
+              ></app-user-avatar>
+              <ion-label class="ion-text-wrap">
+                <h3>{{ participant.apelido }}</h3>
+                <p>{{ 'peladas.nickname' | t }}: {{ participant.apelido }}</p>
+                <p>{{ 'athleteProfile.primaryPosition' | t }}: {{ positionLabel(participant.primaryPosition) }}</p>
+                <p>{{ 'peladas.age' | t }}: {{ ageLabel(participant.age) }}</p>
+              </ion-label>
+              <ion-select
+                slot="end"
+                [name]="'skill-vote-' + participant.objectId"
+                [(ngModel)]="skillVoteScores[participant.objectId]"
+                [ngModelOptions]="{ standalone: true }"
+                interface="popover"
+                [placeholder]="'eventDetail.voting.scorePlaceholder' | t"
+              >
+                @for (score of voteScoreOptions; track score) {
+                  <ion-select-option [value]="score">{{ score }}</ion-select-option>
+                }
+              </ion-select>
+            </ion-item>
+          }
+        </ion-list>
+      }
+
       <ion-button expand="block" class="ion-margin-top" [disabled]="savingVotes" (click)="submitVotes.emit()">
-        Salvar votacao
+        {{ 'eventDetail.voting.save' | t }}
       </ion-button>
     } @else if (votesSubmitted) {
       <ion-note color="success" class="ion-padding-bottom">
@@ -96,9 +134,32 @@
           }
         }
       </ion-list>
+      @if (skillVotingTargets.length) {
+        <h4 class="event-voting-section-title">{{ 'eventDetail.voting.skilledSection' | t }}</h4>
+        <ion-list lines="none" class="playful-elevated-list">
+          @for (participant of skillVotingTargets; track participant.objectId) {
+            @if (skillVoteScores[participant.objectId] != null) {
+              <ion-item>
+                <app-user-avatar
+                  slot="start"
+                  [avatarUrl]="participant.avatarUrl"
+                  [alt]="participant.apelido"
+                  size="md"
+                ></app-user-avatar>
+                <ion-label class="ion-text-wrap">
+                  <h3>{{ participant.apelido }}</h3>
+                  <p>{{ 'athleteProfile.primaryPosition' | t }}: {{ positionLabel(participant.primaryPosition) }}</p>
+                  <p>{{ 'peladas.age' | t }}: {{ ageLabel(participant.age) }}</p>
+                </ion-label>
+                <ion-badge slot="end" color="primary">{{ skillVoteScores[participant.objectId] }}</ion-badge>
+              </ion-item>
+            }
+          }
+        </ion-list>
+      }
     } @else {
       <ion-note color="warning">
-        A votacao nao esta aberta no momento.
+        {{ 'eventDetail.voting.closed' | t }}
       </ion-note>
     }
   </ion-card-content>

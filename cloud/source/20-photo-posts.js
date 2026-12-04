@@ -1,7 +1,11 @@
 /** Postagens de fotos (galeria contextual) — atleta, time, lenda, evento/confronto */
 
 const PHOTO_POST_CLASS = 'PhotoPost';
+const PHOTO_REACTION_CLASS = 'PhotoReaction';
+const PHOTO_COMMENT_CLASS = 'PhotoComment';
+const PHOTO_REACTION_KINDS = new Set(['like', 'gol', 'garra', 'risada']);
 const PHOTO_CAPTION_MAX = 280;
+const PHOTO_COMMENT_MAX = 280;
 const PHOTO_SUBJECT_KINDS = new Set([
   'event',
   'athlete_user',
@@ -58,6 +62,179 @@ function personDisplayFromUser(user) {
   return { name, avatarUrl };
 }
 
+function emptyPhotoReactionCounts() {
+  return { like: 0, gol: 0, garra: 0, risada: 0 };
+}
+
+function normalizePhotoReactionKind(value) {
+  if (value == null) return null;
+  const reaction = String(value).trim();
+  if (!reaction) return null;
+  if (!PHOTO_REACTION_KINDS.has(reaction)) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, 'Reacao invalida.');
+  }
+  return reaction;
+}
+
+async function attachPhotoReactionsToPosts(posts, user) {
+  const postIds = posts.map((p) => p.objectId).filter(Boolean);
+  if (!postIds.length) {
+    return posts;
+  }
+  const countsByPost = {};
+  const myByPost = {};
+  for (const id of postIds) {
+    countsByPost[id] = emptyPhotoReactionCounts();
+    myByPost[id] = null;
+  }
+  const reactions = await new Parse.Query(PHOTO_REACTION_CLASS)
+    .containedIn('photoPostId', postIds)
+    .limit(Math.min(postIds.length * 200, 5000))
+    .find({ useMasterKey: true });
+  const userId = user && user.id ? user.id : '';
+  for (const row of reactions) {
+    const postId =
+      String(row.get('photoPostId') || '').trim() ||
+      (row.get('photoPost') && row.get('photoPost').id ? row.get('photoPost').id : '');
+    const kind = row.get('reaction');
+    if (!postId || !PHOTO_REACTION_KINDS.has(kind) || !countsByPost[postId]) {
+      continue;
+    }
+    countsByPost[postId][kind] += 1;
+    if (userId && String(row.get('userId') || '') === userId) {
+      myByPost[postId] = kind;
+    }
+  }
+  return posts.map((p) => ({
+    ...p,
+    reactionCounts: countsByPost[p.objectId] || emptyPhotoReactionCounts(),
+    myReaction: myByPost[p.objectId] ?? null,
+  }));
+}
+
+async function reactionTotalsForPhotoPost(photoPostId, userId) {
+  const reactions = await new Parse.Query(PHOTO_REACTION_CLASS)
+    .equalTo('photoPostId', photoPostId)
+    .limit(5000)
+    .find({ useMasterKey: true });
+  const reactionCounts = emptyPhotoReactionCounts();
+  let myReaction = null;
+  for (const row of reactions) {
+    const kind = row.get('reaction');
+    if (!PHOTO_REACTION_KINDS.has(kind)) continue;
+    reactionCounts[kind] += 1;
+    if (userId && String(row.get('userId') || '') === userId) {
+      myReaction = kind;
+    }
+  }
+  return { reactionCounts, myReaction };
+}
+
+function photoPostEventId(postOrRow) {
+  if (postOrRow && typeof postOrRow.get === 'function') {
+    const fromPointer =
+      postOrRow.get('event') && postOrRow.get('event').id ? postOrRow.get('event').id : '';
+    return (
+      String(postOrRow.get('eventId') || '').trim() ||
+      fromPointer ||
+      (postOrRow.get('subjectKind') === 'event' ? String(postOrRow.get('subjectId') || '').trim() : '')
+    );
+  }
+  return (
+    String((postOrRow && postOrRow.eventId) || '').trim() ||
+    (postOrRow && postOrRow.subjectKind === 'event' ? String(postOrRow.subjectId || '').trim() : '')
+  );
+}
+
+async function assertCanInteractWithPhoto(post, user) {
+  if (post.get('subjectKind') !== 'event') return;
+  const eventId = photoPostEventId(post);
+  if (!eventId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Evento da foto nao encontrado.');
+  }
+  await assertEffectivelyConfirmedOnEvent(user, eventId);
+}
+
+async function viewerCanReactToMappedPost(mapped, user, cache) {
+  if (!user) return false;
+  if (!mapped || mapped.subjectKind !== 'event') return !!user;
+  const eventId = photoPostEventId(mapped);
+  if (!eventId) return false;
+  if (cache.has(eventId)) return cache.get(eventId);
+  let ok = false;
+  try {
+    await assertEffectivelyConfirmedOnEvent(user, eventId);
+    ok = true;
+  } catch (error) {
+    if (!(error && error.code === Parse.Error.OPERATION_FORBIDDEN)) throw error;
+  }
+  cache.set(eventId, ok);
+  return ok;
+}
+
+function mapPhotoCommentRow(row) {
+  const author = row.get('author');
+  return {
+    objectId: row.id,
+    photoPostId: String(row.get('photoPostId') || ''),
+    authorId: author && author.id ? author.id : String(row.get('authorId') || ''),
+    authorName: row.get('authorName') || personDisplayFromUser(author).name,
+    text: String(row.get('text') || ''),
+    createdAt: row.get('createdAt') ? row.get('createdAt').toISOString() : null,
+  };
+}
+
+async function attachPhotoCommentsToPosts(posts) {
+  const ids = posts.map((p) => p.objectId).filter(Boolean);
+  if (!ids.length) return posts;
+  const rows = await new Parse.Query(PHOTO_COMMENT_CLASS)
+    .containedIn('photoPostId', ids)
+    .descending('createdAt')
+    .limit(Math.min(ids.length * 30, 500))
+    .find({ useMasterKey: true });
+  const byPost = {};
+  for (const row of rows) {
+    const postId = String(row.get('photoPostId') || '');
+    if (!postId) continue;
+    if (!byPost[postId]) byPost[postId] = [];
+    if (byPost[postId].length >= 30) continue;
+    byPost[postId].push(mapPhotoCommentRow(row));
+  }
+  return posts.map((p) => ({
+    ...p,
+    comments: (byPost[p.objectId] || []).slice().reverse(),
+  }));
+}
+
+async function omitPhotoPostsReportedByUser(posts, user) {
+  if (!user || !posts.length) return posts;
+  const ids = posts.map((p) => p.objectId).filter(Boolean);
+  if (!ids.length) return posts;
+  const reports = await new Parse.Query('ContentReport')
+    .equalTo('subjectKind', 'photo_post')
+    .equalTo('reporter', user)
+    .containedIn('subjectId', ids)
+    .limit(ids.length)
+    .find({ useMasterKey: true });
+  const hidden = new Set(reports.map((row) => String(row.get('subjectId') || '')));
+  if (!hidden.size) return posts;
+  return posts.filter((p) => !hidden.has(p.objectId));
+}
+
+async function decoratePhotoSocial(posts, user) {
+  const withReactions = await attachPhotoReactionsToPosts(posts, user);
+  const withComments = await attachPhotoCommentsToPosts(withReactions);
+  const cache = new Map();
+  const out = [];
+  for (const post of withComments) {
+    out.push({
+      ...post,
+      canReact: await viewerCanReactToMappedPost(post, user, cache),
+    });
+  }
+  return out;
+}
+
 function mapPhotoPostRow(row) {
   const author = row.get('author');
   const event = row.get('event');
@@ -102,8 +279,16 @@ async function assertEffectivelyConfirmedOnEvent(user, eventId) {
   return { event, registration };
 }
 
+async function userAccountIsRestricted(user) {
+  if (!user || !user.id) return false;
+  if (user.get && user.get('restricted') === true) return true;
+  const fresh = await new Parse.Query(Parse.User).get(user.id, { useMasterKey: true });
+  return fresh.get('restricted') === true;
+}
+
 async function userCanPostPhoto(subjectKind, subjectId, user) {
   if (!user) return false;
+  if (await userAccountIsRestricted(user)) return false;
   try {
     if (subjectKind === 'event') {
       await assertEffectivelyConfirmedOnEvent(user, subjectId);
@@ -192,8 +377,12 @@ Parse.Cloud.define('createPhotoPost', async (request) => {
   }
   const imageUrl = assertPhotoPublicUrl(request.params.imageUrl, 'Foto');
   let caption = trimPhotoCaption(request.params.caption);
-  if (caption && typeof assertCommentDiscipline === 'function') {
-    assertCommentDiscipline(caption);
+  if (caption) {
+    if (typeof assertTextDiscipline === 'function') {
+      assertTextDiscipline(caption, 'photo_caption');
+    } else if (typeof assertCommentDiscipline === 'function') {
+      assertCommentDiscipline(caption);
+    }
   }
 
   await assertCanCreatePhotoPost(subjectKind, subjectId, user);
@@ -238,6 +427,12 @@ Parse.Cloud.define('createPhotoPost', async (request) => {
       row.set('eventId', eventId);
     }
   }
+
+  const moderationStatus =
+    typeof defaultPhotoModerationStatusForUser === 'function'
+      ? defaultPhotoModerationStatusForUser(user)
+      : 'approved';
+  row.set('moderationStatus', moderationStatus);
 
   await row.save(null, { useMasterKey: true });
   return { ok: true, post: mapPhotoPostRow(row) };
@@ -304,14 +499,134 @@ Parse.Cloud.define('listPhotoPosts', async (request) => {
     }
   }
 
+  const trimmed = posts.slice(0, limit);
+  const visible = await omitPhotoPostsReportedByUser(trimmed, user);
+  const enriched = await decoratePhotoSocial(visible, user);
   const canPost = await userCanPostPhoto(subjectKind, subjectId, user);
+  const canReact =
+    subjectKind === 'event' ? await userCanPostPhoto('event', subjectId, user) : !!user;
   return {
     ok: true,
     subjectKind,
     subjectId,
-    posts: posts.slice(0, limit),
+    posts: enriched,
     canPost,
+    canReact,
   };
+});
+
+Parse.Cloud.define('setPhotoReaction', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const photoPostId = String(request.params.photoPostId || '').trim();
+  if (!photoPostId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a foto.');
+  }
+  const reaction = normalizePhotoReactionKind(request.params.reaction);
+
+  const post = await new Parse.Query(PHOTO_POST_CLASS).get(photoPostId, { useMasterKey: true });
+  await assertCanInteractWithPhoto(post, user);
+  const subjectKind = post.get('subjectKind') || '';
+  const eventId = photoPostEventId(post);
+
+  const existing = await new Parse.Query(PHOTO_REACTION_CLASS)
+    .equalTo('photoPostId', photoPostId)
+    .equalTo('userId', user.id)
+    .first({ useMasterKey: true });
+
+  if (!reaction) {
+    if (existing) {
+      await existing.destroy({ useMasterKey: true });
+    }
+  } else if (existing) {
+    const current = existing.get('reaction');
+    if (current === reaction) {
+      await existing.destroy({ useMasterKey: true });
+    } else {
+      existing.set('reaction', reaction);
+      await existing.save(null, { useMasterKey: true });
+    }
+  } else {
+    const row = new Parse.Object(PHOTO_REACTION_CLASS);
+    row.set('photoPost', post);
+    row.set('photoPostId', photoPostId);
+    row.set('user', user);
+    row.set('userId', user.id);
+    if (subjectKind === 'event' && eventId) {
+      row.set('event', post.get('event') || Parse.Object.extend('Event').createWithoutData(eventId));
+      row.set('eventId', eventId);
+    }
+    row.set('reaction', reaction);
+    row.set('subjectKind', subjectKind);
+    await row.save(null, { useMasterKey: true });
+  }
+
+  const totals = await reactionTotalsForPhotoPost(photoPostId, user.id);
+  return {
+    ok: true,
+    photoPostId,
+    myReaction: totals.myReaction,
+    reactionCounts: totals.reactionCounts,
+  };
+});
+
+Parse.Cloud.define('addPhotoComment', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const photoPostId = String(request.params.photoPostId || '').trim();
+  const text = String(request.params.text || '').trim().slice(0, PHOTO_COMMENT_MAX);
+  if (!photoPostId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe a foto.');
+  }
+  if (!text) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Escreva um comentario.');
+  }
+  if (await userAccountIsRestricted(user)) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Conta restrita nao pode comentar.');
+  }
+  if (typeof assertTextDiscipline === 'function') {
+    assertTextDiscipline(text, 'photo_comment');
+  } else if (typeof assertCommentDiscipline === 'function') {
+    assertCommentDiscipline(text);
+  }
+  const post = await new Parse.Query(PHOTO_POST_CLASS).get(photoPostId, { useMasterKey: true });
+  await assertCanInteractWithPhoto(post, user);
+  const display = personDisplayFromUser(user);
+  const row = new Parse.Object(PHOTO_COMMENT_CLASS);
+  row.set('photoPost', post);
+  row.set('photoPostId', photoPostId);
+  row.set('author', user);
+  row.set('authorId', user.id);
+  row.set('authorName', display.name);
+  row.set('text', text);
+  row.set('subjectKind', post.get('subjectKind') || '');
+  await row.save(null, { useMasterKey: true });
+  return { ok: true, comment: mapPhotoCommentRow(row) };
+});
+
+Parse.Cloud.define('deletePhotoComment', async (request) => {
+  const user = request.user;
+  if (!user) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Faca login.');
+  }
+  const commentId = String(request.params.commentId || '').trim();
+  if (!commentId) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, 'Informe o comentario.');
+  }
+  const row = await new Parse.Query(PHOTO_COMMENT_CLASS).include('author').get(commentId, {
+    useMasterKey: true,
+  });
+  const author = row.get('author');
+  const authorId = author && author.id ? author.id : String(row.get('authorId') || '');
+  if (authorId !== user.id) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'Sem permissao para remover este comentario.');
+  }
+  await row.destroy({ useMasterKey: true });
+  return { ok: true };
 });
 
 Parse.Cloud.define('deletePhotoPost', async (request) => {
@@ -364,5 +679,35 @@ Parse.Cloud.define('configurePhotoPostClassPermissions', async (request) => {
     created.push(PHOTO_POST_CLASS);
   }
 
-  return { ok: true, classes: 1, created, updated };
+  const reactionClp = {
+    find: {},
+    get: {},
+    count: {},
+    create: {},
+    update: {},
+    delete: {},
+    addField: {},
+    protectedFields: {},
+  };
+  const reactionSchema = new Parse.Schema(PHOTO_REACTION_CLASS);
+  reactionSchema.setCLP(reactionClp);
+  try {
+    await reactionSchema.update();
+    updated.push(PHOTO_REACTION_CLASS);
+  } catch {
+    await reactionSchema.save();
+    created.push(PHOTO_REACTION_CLASS);
+  }
+
+  const commentSchema = new Parse.Schema(PHOTO_COMMENT_CLASS);
+  commentSchema.setCLP(reactionClp);
+  try {
+    await commentSchema.update();
+    updated.push(PHOTO_COMMENT_CLASS);
+  } catch {
+    await commentSchema.save();
+    created.push(PHOTO_COMMENT_CLASS);
+  }
+
+  return { ok: true, classes: 3, created, updated };
 });

@@ -127,6 +127,14 @@
                 {{ 'accountEdit.showEmailInProfile' | t }}
               </ion-toggle>
             </ion-item>
+            <ion-item>
+              <ion-toggle formControlName="restricted" labelPlacement="start">
+                {{ 'accountEdit.restrictedProfile' | t }}
+              </ion-toggle>
+            </ion-item>
+            <ion-note color="medium" class="ion-padding-horizontal">
+              {{ 'accountEdit.restrictedProfileHint' | t }}
+            </ion-note>
             <ion-note color="medium" class="ion-padding-horizontal">
               {{ 'accountEdit.privacyDefaultNote' | t }}
             </ion-note>

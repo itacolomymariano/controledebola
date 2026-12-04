@@ -27,6 +27,7 @@ interface AccountSnapshot {
   favoriteAmateurTeam: string;
   showPhoneInProfile: boolean;
   showEmailInProfile: boolean;
+  restricted: boolean;
   address: Address;
 }
 
@@ -83,6 +84,7 @@ export class AccountEditPage implements OnInit, OnDestroy {
       favoriteAmateurTeam: [''],
       showPhoneInProfile: [false],
       showEmailInProfile: [false],
+      restricted: [false],
       address: [emptyAddress()],
     }
   );
@@ -226,7 +228,7 @@ export class AccountEditPage implements OnInit, OnDestroy {
       return;
     }
     if (this.accountWizardStep === 'contato') {
-      ['email', 'phone', 'showPhoneInProfile', 'showEmailInProfile'].forEach((key) =>
+      ['email', 'phone', 'showPhoneInProfile', 'showEmailInProfile', 'restricted'].forEach((key) =>
         this.form.get(key)?.markAsTouched()
       );
       return;
@@ -365,6 +367,7 @@ export class AccountEditPage implements OnInit, OnDestroy {
         favoriteAmateurTeam: v.favoriteAmateurTeam ?? '',
         showPhoneInProfile: !!v.showPhoneInProfile,
         showEmailInProfile: !!v.showEmailInProfile,
+        restricted: !!v.restricted,
       });
 
       this.initialSnapshot = this.snapshotFromForm(v);
@@ -440,6 +443,7 @@ export class AccountEditPage implements OnInit, OnDestroy {
       favoriteAmateurTeam: (user.get('favoriteAmateurTeam') as string) || '',
       showPhoneInProfile: !!user.get('showPhoneInProfile'),
       showEmailInProfile: !!user.get('showEmailInProfile'),
+      restricted: !!user.get('restricted'),
       address: (user.get('address') as Address) || emptyAddress(),
     };
 
@@ -474,6 +478,7 @@ export class AccountEditPage implements OnInit, OnDestroy {
     favoriteAmateurTeam?: string | null;
     showPhoneInProfile?: boolean | null;
     showEmailInProfile?: boolean | null;
+    restricted?: boolean | null;
     address?: Address | null;
   }): AccountSnapshot {
     return {
@@ -488,6 +493,7 @@ export class AccountEditPage implements OnInit, OnDestroy {
       favoriteAmateurTeam: (value.favoriteAmateurTeam ?? '').trim(),
       showPhoneInProfile: !!value.showPhoneInProfile,
       showEmailInProfile: !!value.showEmailInProfile,
+      restricted: !!value.restricted,
       address: value.address ?? emptyAddress(),
     };
   }
@@ -505,6 +511,7 @@ export class AccountEditPage implements OnInit, OnDestroy {
       a.favoriteAmateurTeam === b.favoriteAmateurTeam &&
       a.showPhoneInProfile === b.showPhoneInProfile &&
       a.showEmailInProfile === b.showEmailInProfile &&
+      a.restricted === b.restricted &&
       this.addressesEqual(a.address, b.address)
     );
   }

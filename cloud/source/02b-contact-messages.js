@@ -66,6 +66,14 @@ Parse.Cloud.define('sendContactMessage', async (request) => {
     );
   }
 
+  if (typeof assertTextDiscipline === 'function') {
+    assertTextDiscipline(title, 'contact_title');
+    assertTextDiscipline(body, 'contact_body');
+  } else if (typeof assertCommentDiscipline === 'function') {
+    assertCommentDiscipline(title);
+    assertCommentDiscipline(body);
+  }
+
   const attachmentUrl = String(request.params.attachmentUrl || '').trim();
   const attachmentName = String(request.params.attachmentName || '').trim();
 

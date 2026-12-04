@@ -10,6 +10,11 @@ import {
   buildOtherWizardFlow,
   buildPeladaWizardFlow,
   buildTeamWizardFlow,
+  LEGEND_ATHLETE_FORM_STEP,
+  LEGEND_ATHLETE_FORM_STEP_ID,
+  LEGEND_TEAM_SEARCH_STEP_ID,
+  LegendWizardIntent,
+  legendTeamSearchStep,
   peladaBranchTail,
   roleHintStepForPrimaryRole,
   teamBranchTail,
@@ -80,13 +85,23 @@ export class WizardTourService {
     }
     if (pending === 'team-player-search' && /^\/team\/[^/]+$/.test(path)) return true;
     if (pending === 'pelada-player-search' && /^\/pelada\/[^/]+$/.test(path)) return true;
+    if (
+      (pending === LEGEND_TEAM_SEARCH_STEP_ID || pending === LEGEND_ATHLETE_FORM_STEP_ID) &&
+      path.startsWith('/legends')
+    ) {
+      return true;
+    }
     return false;
   }
 
   /** Passos em que fechar o tour exige confirmacao (participacao ainda pendente). */
   pendingJoinSearchStepId(): string | null {
     const pending = this.pendingCompletionStepId;
-    if (pending === 'team-player-search' || pending === 'pelada-player-search') {
+    if (
+      pending === 'team-player-search' ||
+      pending === 'pelada-player-search' ||
+      pending === LEGEND_TEAM_SEARCH_STEP_ID
+    ) {
       return pending;
     }
     return null;
@@ -153,6 +168,11 @@ export class WizardTourService {
     }
     if (choice.action === 'finish') {
       void this.close();
+      return;
+    }
+
+    if (step.id === 'legend-owner' || step.id === 'legend-player' || step.id === 'legend-athlete') {
+      this.handleLegendChoice(step.id, choice.id);
       return;
     }
 
@@ -234,13 +254,72 @@ export class WizardTourService {
       return [...WIZARD_TOUR_LEGACY_STEPS];
     }
 
+    const includeLegend = await this.includeLegendPrompt();
     if (choice === 'amateur_team') {
-      return buildTeamWizardFlow(!hasAthlete);
+      return buildTeamWizardFlow(!hasAthlete, includeLegend);
     }
     if (choice === 'other') {
-      return buildOtherWizardFlow(roleHintStepForPrimaryRole(this.auth.getPrimaryRole()));
+      return buildOtherWizardFlow(roleHintStepForPrimaryRole(this.auth.getPrimaryRole()), includeLegend);
     }
-    return buildPeladaWizardFlow(!hasAthlete);
+    return buildPeladaWizardFlow(!hasAthlete, includeLegend);
+  }
+
+  private handleLegendChoice(stepId: string, choiceId: string): void {
+    if (stepId === 'legend-owner' && choiceId === 'yes') {
+      this.openLegendTeamSearch('presidente');
+      return;
+    }
+    if (stepId === 'legend-player' && choiceId === 'yes') {
+      this.openLegendTeamSearch('ex_atleta');
+      return;
+    }
+    if (stepId === 'legend-athlete') {
+      void this.markLegendPromptDone();
+      if (choiceId === 'yes') {
+        this.openPausedRoute(LEGEND_ATHLETE_FORM_STEP);
+        return;
+      }
+    }
+    this.advance();
+  }
+
+  private openLegendTeamSearch(intent: LegendWizardIntent): void {
+    void this.markLegendPromptDone();
+    const step = legendTeamSearchStep(intent);
+    const head = this.flowSteps.slice(0, this.stepIndex + 1);
+    const rest = this.flowSteps
+      .slice(this.stepIndex + 1)
+      .filter((row) => row.id !== 'legend-player' && row.id !== 'legend-athlete');
+    this.flowSteps = [...head, step, ...rest];
+    this.bumpFlowRevision();
+    this.openPausedRoute(step, false);
+  }
+
+  /** Inserts nothing when `insert` is false: the step is already the next item in the flow. */
+  private openPausedRoute(step: WizardTourStep, insert = true): void {
+    if (insert) {
+      const head = this.flowSteps.slice(0, this.stepIndex + 1);
+      const rest = this.flowSteps.slice(this.stepIndex + 1);
+      this.flowSteps = [...head, step, ...rest];
+      this.bumpFlowRevision();
+    }
+    this.advance();
+    this.pendingCompletionStepId$.next(step.id);
+    if (step.route) {
+      void this.router.navigateByUrl(step.route);
+    }
+  }
+
+  private async includeLegendPrompt(): Promise<boolean> {
+    const userId = this.auth.getCurrentUser()?.id;
+    if (!userId) return true;
+    return !(await this.storage.isWizardLegendPromptDone(userId));
+  }
+
+  private async markLegendPromptDone(): Promise<void> {
+    const userId = this.auth.getCurrentUser()?.id;
+    if (!userId) return;
+    await this.storage.setWizardLegendPromptDone(userId);
   }
 
   private appendBranchTail(tail: WizardTourStep[]): void {

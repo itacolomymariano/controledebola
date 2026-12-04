@@ -38,6 +38,8 @@ export interface Pelada {
   statsConflictSource?: PeladaStatsConflictSource;
   requireProfilePresentationOnFirstEvent?: boolean;
   allowTeamSplitAfterEventEnd?: boolean;
+  /** Some da lista publica e do mural geral do app. Admin e socios ativos continuam vendo. */
+  restricted?: boolean;
 }
 
 export interface PeladaListItem extends Pelada {
@@ -81,6 +83,7 @@ export interface UpdatePeladaSettingsPayload {
   statsConflictSource?: PeladaStatsConflictSource;
   requireProfilePresentationOnFirstEvent?: boolean;
   allowTeamSplitAfterEventEnd?: boolean;
+  restricted?: boolean;
 }
 
 export function formatPeladaLocation(pelada: Pelada): string {

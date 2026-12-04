@@ -18,12 +18,29 @@ export function buildAppInviteLandingUrl(options?: { src?: string; medium?: stri
   return url.toString();
 }
 
-export function formatAppInviteShareText(options?: { src?: string; medium?: string; campaign?: string }): string {
+export function formatAppInviteShareText(options?: {
+  src?: string;
+  medium?: string;
+  campaign?: string;
+  headline?: string;
+  downloadLabel?: string;
+  androidLabel?: string;
+  iosLabel?: string;
+  hashtag?: string;
+}): string {
   const landing = buildAppInviteLandingUrl(options);
+  const headline =
+    options?.headline?.trim() ||
+    'Controle de Bola — rede social do futebol amador. Organize pelada, rachão e society.';
+  const downloadLabel = options?.downloadLabel?.trim() || 'Baixe:';
+  const androidLabel = options?.androidLabel?.trim() || 'Android (Google Play):';
+  const iosLabel = options?.iosLabel?.trim() || 'iPhone (App Store):';
+  const hashtag = options?.hashtag?.trim() || '#ControleDeBolaApp';
   return [
-    'Controle de Bola App — futebol amador',
-    `Baixe: ${landing}`,
-    `Android (Google Play): ${APP_INSTALL_ANDROID_URL}`,
-    `iPhone (App Store): ${APP_INSTALL_IOS_URL}`,
+    headline,
+    `${downloadLabel} ${landing}`,
+    `${androidLabel} ${APP_INSTALL_ANDROID_URL}`,
+    `${iosLabel} ${APP_INSTALL_IOS_URL}`,
+    hashtag,
   ].join('\n');
 }

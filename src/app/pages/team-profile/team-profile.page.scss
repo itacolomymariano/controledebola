@@ -5,7 +5,16 @@
 
   h1 {
     margin: 0;
+    color: var(--cb-playful-text);
   }
+}
+
+.team-identity + .president-row,
+.president-row,
+.person-row,
+app-playful-card p,
+app-playful-card h2 {
+  color: var(--cb-playful-text);
 }
 
 .team-shield {
