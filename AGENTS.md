@@ -188,7 +188,7 @@ splash → (onboarding?) → login/register → (profile-setup?) → tabs/pelada
 | Portaria | `event-gate-scan`, `event-gate-entries` | `event-gate-ticket.service` |
 | Apoio (treinador/PF/massagista/torcida) | `event-coach-board`, `event-physical-trainer`, `event-masseur-treatments`, `event-fan-checkin` | `support-role-tools.service` |
 | Convite / App Links | Menu, Perfil, Sobre (`Convidar Amigos`) | `app-invite-share.service`, `deep-link.service` |
-| Conta | `login` (reset), `register`, `account-edit`, Perfil (`Excluir conta`) | `auth.service` — reset por codigo. SMTP em `MailSettings` (nao env vars). Exclusao via `deleteMyAccount`. Biometria: `biometric-unlock.service` (credenciais no aparelho; logout nao apaga) |
+| Conta | `login` (reset), `register`, `account-edit`, Perfil e menu sanduiche (`Excluir conta`) | `auth.service` — reset por codigo. SMTP em `MailSettings` (nao env vars). Exclusao via `deleteMyAccount`. Biometria: `biometric-unlock.service` (credenciais no aparelho; logout nao apaga) |
 | Contato | `contact/feedback`, `contact/support` | `contact-message.service` → Cloud `sendContactMessage` |
 | Mensagens | `inbox` (icone de e-mail do cabecalho) | `app-message.service` → Cloud `18-app-mailbox.js`. Registro permanente por mensagem (`AppMessage`): Entrada/Saida, busca e nao lidas. Inclui inscricao no evento (`event_registration`), apresentacao de perfil, socio, desafios, etc. Fora da caixa: `sendContactMessage`, lembrete 2h, push de teste |
 

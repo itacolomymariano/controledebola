@@ -12,6 +12,8 @@ import {
   Subscription,
   debounceTime,
   distinctUntilChanged,
+  switchMap,
+  map,
 } from 'rxjs';
 import {
   Address,
@@ -72,6 +74,8 @@ export class AddressFormComponent implements OnInit, OnDestroy, ControlValueAcce
   private incompleteHintArmed = false;
 
   private subs = new Subscription();
+  /** Texto da sugestão aceita. Digitação anterior não pode apagar essa escolha. */
+  private lockedQuery: string | null = null;
   private onChange: (value: Address) => void = () => undefined;
   private onTouched: () => void = () => undefined;
   private onValidatorChange: () => void = () => undefined;
@@ -86,16 +90,39 @@ export class AddressFormComponent implements OnInit, OnDestroy, ControlValueAcce
 
     this.subs.add(
       this.form.valueChanges.subscribe(() => {
+        if (this.applying) return;
+        const query = (this.form.get('streetQuery')?.value ?? '').trim();
+        const street = (this.form.get('street')?.value ?? '').trim();
+        if (!this.geocoded || (query.length > 0 && query !== street)) return;
         this.emitValue();
         this.notifyValidationChange();
       })
     );
 
     this.subs.add(
-      this.form.get('streetQuery')!.valueChanges
-        .pipe(debounceTime(450), distinctUntilChanged())
-        .subscribe((query) => {
-          void this.handleStreetQueryChange((query ?? '').trim());
+      this.form
+        .get('streetQuery')!
+        .valueChanges.pipe(
+          debounceTime(400),
+          map((value) => (value ?? '').trim()),
+          distinctUntilChanged(),
+          switchMap((query) => this.searchForQuery(query))
+        )
+        .subscribe((result) => {
+          const current = (this.form.get('streetQuery')?.value ?? '').trim();
+          if (this.applying) {
+            this.searching = false;
+            return;
+          }
+          if (result.query !== current) return;
+          if (this.lockedQuery && current === this.lockedQuery) {
+            this.searching = false;
+            this.suggestions = [];
+            return;
+          }
+          this.searching = false;
+          this.suggestions = result.suggestions;
+          this.searchError = result.error;
         })
     );
   }
@@ -104,47 +131,60 @@ export class AddressFormComponent implements OnInit, OnDestroy, ControlValueAcce
     this.subs.unsubscribe();
   }
 
-  onStreetQueryInput(event: CustomEvent): void {
-    const value = (event.detail.value as string) ?? this.form.get('streetQuery')?.value ?? '';
-    if (value.trim().length > 0) {
-      this.geocoded = false;
-      this.form.patchValue({ latitude: null, longitude: null }, { emitEvent: false });
-      this.notifyValidationChange();
-    }
+  /** Uma vez por texto estável. Não mexe no que a pessoa está digitando. */
+  private releaseConfirmedSelection(query: string): void {
+    if (this.applying || (!this.lockedQuery && !this.geocoded)) return;
+    if (this.lockedQuery && query === this.lockedQuery) return;
+    this.lockedQuery = null;
+    this.geocoded = false;
+    this.suggestions = [];
+    this.searchError = '';
+    this.form.patchValue(
+      {
+        street: '',
+        neighborhood: '',
+        city: '',
+        state: '',
+        zipCode: '',
+        latitude: null,
+        longitude: null,
+      },
+      { emitEvent: false }
+    );
   }
 
-  private async handleStreetQueryChange(query: string): Promise<void> {
-    if (query.length > 0) {
-      this.geocoded = false;
-      this.form.patchValue({ latitude: null, longitude: null }, { emitEvent: false });
-    }
-
-    if (query.length < 4) {
-      this.suggestions = [];
-      this.searchError = '';
+  private searchForQuery(query: string): Promise<{
+    query: string;
+    suggestions: AddressSuggestion[];
+    error: string;
+  }> {
+    this.releaseConfirmedSelection(query);
+    if (this.applying || (this.lockedQuery && query === this.lockedQuery) || query.length < 4) {
       this.searching = false;
-      this.notifyValidationChange();
-      return;
+      return Promise.resolve({ query, suggestions: [], error: '' });
     }
-
     this.searching = true;
     this.searchError = '';
-
-    try {
-      this.suggestions = await this.geocoding.searchStreet(query);
-    } catch (error: unknown) {
-      this.suggestions = [];
-      this.searchError = error instanceof Error ? error.message : 'Erro na busca.';
-    } finally {
-      this.searching = false;
-      this.notifyValidationChange();
-    }
+    return this.geocoding
+      .searchStreet(query)
+      .then((suggestions) => ({ query, suggestions, error: '' }))
+      .catch((error: unknown) => ({
+        query,
+        suggestions: [] as AddressSuggestion[],
+        error: error instanceof Error ? error.message : 'Erro na busca.',
+      }));
   }
 
   writeValue(value: Address | null): void {
+    const currentQuery = (this.form.get('streetQuery')?.value ?? '').trim();
+    const incomingStreet = (value?.street ?? '').trim();
+    const typing = !this.geocoded && currentQuery.length > 0 && currentQuery !== incomingStreet;
+    if (typing || this.applying) return;
+
     if (!value) {
       this.form.reset(emptyAddress(), { emitEvent: false });
       this.geocoded = false;
+      this.lockedQuery = null;
       return;
     }
 
@@ -162,6 +202,7 @@ export class AddressFormComponent implements OnInit, OnDestroy, ControlValueAcce
       { emitEvent: false }
     );
     this.geocoded = isAddressComplete(value);
+    if (this.geocoded) this.lockedQuery = incomingStreet;
   }
 
   registerOnChange(fn: (value: Address) => void): void {
@@ -254,11 +295,13 @@ export class AddressFormComponent implements OnInit, OnDestroy, ControlValueAcce
   }
 
   private async applySuggestion(suggestion: AddressSuggestion): Promise<void> {
+    this.searching = false;
     this.suggestions = [];
     this.applying = true;
     this.geocoded = true;
 
     const addr = suggestion.address;
+    this.lockedQuery = addr.street.trim();
     this.form.patchValue(
       {
         streetQuery: addr.street,
@@ -272,13 +315,24 @@ export class AddressFormComponent implements OnInit, OnDestroy, ControlValueAcce
       },
       { emitEvent: false }
     );
+    this.emitValue();
 
-    if (addr.latitude != null && addr.longitude != null) {
-      const enriched = await this.geocoding.reverseGeocode(addr.latitude, addr.longitude);
-      this.mergePartialAddress(enriched);
+    const needsDetails =
+      !addr.neighborhood?.trim() || !addr.city?.trim() || normalizeBrazilUf(addr.state).length !== 2;
+    const needsZip = normalizeZipCode(String(addr.zipCode || '')).length !== 8;
+    const tasks: Promise<void>[] = [];
+    if (needsDetails && addr.latitude != null && addr.longitude != null) {
+      tasks.push(
+        this.geocoding.reverseGeocode(addr.latitude, addr.longitude).then((partial) => {
+          this.mergePartialAddress(partial);
+        })
+      );
     }
+    if (needsZip) {
+      tasks.push(this.fillZipIfMissing());
+    }
+    if (tasks.length) await Promise.all(tasks);
 
-    await this.fillZipIfMissing();
     this.emitValue();
     this.notifyValidationChange();
     this.onTouched();
@@ -312,10 +366,22 @@ export class AddressFormComponent implements OnInit, OnDestroy, ControlValueAcce
     if (!city || !state || !street) return;
 
     try {
-      const results = await this.geocoding.searchStreet(`${street}, ${city}, ${state}`);
-      const match = results.find((r) => r.address.city === city) ?? results[0];
-      if (match?.address.zipCode) {
-        this.form.patchValue({ zipCode: match.address.zipCode }, { emitEvent: false });
+      const zipCode = await this.geocoding.lookupZipByStreet(state, city, street);
+      if (zipCode) {
+        this.form.patchValue({ zipCode }, { emitEvent: false });
+        return;
+      }
+    } catch {
+      // tenta o reverso abaixo
+    }
+
+    const latitude = this.form.get('latitude')?.value;
+    const longitude = this.form.get('longitude')?.value;
+    if (latitude == null || longitude == null) return;
+    try {
+      const partial = await this.geocoding.reverseGeocode(latitude, longitude);
+      if (partial.zipCode) {
+        this.form.patchValue({ zipCode: partial.zipCode }, { emitEvent: false });
       }
     } catch {
       // usuario pode preencher CEP manualmente

@@ -15,6 +15,7 @@ import { TeamService } from '../../core/services/team.service';
 import { FanProfileService } from '../../core/services/fan-profile.service';
 import { RefereeInvitationService } from '../../core/services/referee-invitation.service';
 import { parseErrorMessage } from '../../core/utils/parse-error.util';
+import { PasswordPromptService } from '../../core/services/password-prompt.service';
 import { AppGuideService } from '../../core/services/app-guide.service';
 import { I18nService } from '../../core/services/i18n.service';
 
@@ -70,7 +71,8 @@ export class ProfilePage implements OnInit, OnDestroy {
     private readonly alertCtrl: AlertController,
     private readonly loadingCtrl: LoadingController,
     private readonly appGuide: AppGuideService,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly passwordPrompt: PasswordPromptService
   ) {}
 
   teamCountSummary(): string {
@@ -251,32 +253,17 @@ export class ProfilePage implements OnInit, OnDestroy {
   }
 
   private async confirmAccountDeletion(): Promise<void> {
-    const alert = await this.alertCtrl.create({
+    await this.passwordPrompt.ask({
       header: this.i18n.t('accountEdit.deleteConfirmHeader'),
       message: this.i18n.t('accountEdit.deleteConfirmMessage'),
-      inputs: [
-        {
-          name: 'password',
-          type: 'password',
-          placeholder: this.i18n.t('accountEdit.deletePasswordPlaceholder'),
-        },
-      ],
-      buttons: [
-        { text: this.i18n.t('common.cancel'), role: 'cancel' },
-        {
-          text: this.i18n.t('accountEdit.deleteConfirmButton'),
-          role: 'destructive',
-          handler: (data) => {
-            void this.doDeleteAccount(String(data?.password || ''));
-            return false;
-          },
-        },
-      ],
+      placeholder: this.i18n.t('accountEdit.deletePasswordPlaceholder'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      confirmLabel: this.i18n.t('accountEdit.deleteConfirmButton'),
+      onSubmit: (password) => this.doDeleteAccount(password),
     });
-    await alert.present();
   }
 
-  private async doDeleteAccount(password: string): Promise<void> {
+  private async doDeleteAccount(password: string): Promise<boolean> {
     if (!password.trim()) {
       const alert = await this.alertCtrl.create({
         header: this.i18n.t('common.error'),
@@ -284,7 +271,7 @@ export class ProfilePage implements OnInit, OnDestroy {
         buttons: [this.i18n.t('common.ok')],
       });
       await alert.present();
-      return;
+      return false;
     }
 
     const loading = await this.loadingCtrl.create({ message: this.i18n.t('accountEdit.deletingAccount') });
@@ -298,6 +285,7 @@ export class ProfilePage implements OnInit, OnDestroy {
       });
       await done.present();
       await this.router.navigateByUrl('/login', { replaceUrl: true });
+      return true;
     } catch (error: unknown) {
       const alert = await this.alertCtrl.create({
         header: this.i18n.t('common.error'),
@@ -305,6 +293,7 @@ export class ProfilePage implements OnInit, OnDestroy {
         buttons: [this.i18n.t('common.ok')],
       });
       await alert.present();
+      return false;
     } finally {
       await loading.dismiss();
     }

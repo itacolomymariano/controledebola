@@ -35,7 +35,7 @@ export class EventMuralMediaRadioPage {
     this.loadError = '';
     try {
       if (!this.eventId) {
-        this.loadError = 'Evento nao identificado. Volte ao mural e abra a cobertura novamente.';
+        this.loadError = 'Evento não identificado. Volte ao mural e abra a cobertura novamente.';
         this.dashboard = null;
         return;
       }
@@ -43,7 +43,7 @@ export class EventMuralMediaRadioPage {
     } catch (error: unknown) {
       this.loadError = this.eventMediaService.errorMessage(
         error,
-        'Nao foi possivel carregar o radio do evento.'
+        'Não foi possível carregar o rádio do evento.'
       );
       this.dashboard = null;
     } finally {

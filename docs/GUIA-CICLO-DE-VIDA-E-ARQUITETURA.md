@@ -178,10 +178,9 @@ flowchart TD
   splash["splash.page.ts ngOnInit"] --> storageInit["AppStorageService.create()"]
   storageInit --> validateSession{"Parse.User.current()?"}
   validateSession -->|Sim| fetchUser["auth.validateSession()"]
-  fetchUser -->|Valido| profileCheck{"profile wizard completo?"}
-  profileCheck -->|Sim| tabsPeladas["/tabs/peladas"]
-  profileCheck -->|Nao + wizard path| profileSetup["/profile-setup"]
-  profileCheck -->|Nao + sem path| tabsPeladas
+  fetchUser -->|Valido| profileCheck{"perfil ja cadastrado?"}
+  profileCheck -->|Sim| tabsHome["/tabs/home"]
+  profileCheck -->|Nao| profileSetup["/profile-setup"]
   fetchUser -->|Invalido| onboardingCheck
   validateSession -->|Nao| onboardingCheck{"onboarding completo?"}
   onboardingCheck -->|Nao| onboarding["/onboarding"]
@@ -199,7 +198,7 @@ flowchart TD
 | Rota | Pagina |
 |------|--------|
 | `/splash` | Splash |
-| `/onboarding` | Onboarding (3 passos) |
+| `/onboarding` | Onboarding (boas-vindas e apresentacao; depois o cadastro) |
 | `/login` | Login |
 | `/register` | Criar conta |
 
@@ -239,7 +238,7 @@ Todas as demais rotas em `src/app/app-routing.module.ts`, incluindo:
 | `confirmPasswordReset()` | Cloud `confirmPasswordReset` (codigo + senha nova; minimo 8) |
 | `register()` | Cloud `registerUser` → login; fallback client-side `signUp`. E-mail e endereco obrigatorios (eventos proximos e rankings por localidade); celular e nascimento opcionais |
 | `updateUserAccount()` | Mesma regra de campos; endereco completo obrigatorio |
-| `deleteAccount()` | Cloud `deleteMyAccount` (senha + exclusao permanente) + limpa sessao local |
+| `deleteAccount()` | Cloud `deleteMyAccount` (senha + exclusao permanente) + limpa sessao local. Entrada no menu sanduiche **Excluir conta** (logado), tambem em Perfil e Meus dados |
 | `validateSession()` | `user.fetch()` no servidor; em erro de rede nao desloga |
 | `clearLocalSession()` | Unregister push + `Parse.User.logOut()`. **Nao** apaga a biometria cadastrada no aparelho |
 | `handleApiError()` | Se sessao invalida → limpa sessao, retorna `true` (caller redireciona `/login`) |
@@ -250,25 +249,34 @@ Nao e o BiometricPrompt nativo: o app guarda e-mail/celular + senha no Ionic Sto
 
 ### Pos-autenticacao
 
-`PostAuthNavigationService.navigateAfterAuth()` decide destino:
+`PostAuthNavigationService.navigateAfterAuth()` (tambem usado pelo splash com sessao valida) decide destino:
 
-1. Wizard completo → `/tabs/peladas`
-2. Sem wizard path → `/tabs/peladas`
-3. Wizard incompleto → `/profile-setup`
+1. Perfil ja existe ou o wizard de perfil foi concluido/pulado → `/tabs/home`
+2. Conta logada sem perfil → `/profile-setup`
+
+O onboarding nao escolhe mais pelada, time ou “outras formas”. Sao dois passos (boas-vindas e apresentacao) e em seguida `/register`. Voltar do primeiro passo do cadastro retorna a apresentacao enquanto o onboarding nao foi concluido; se a pessoa veio do login, volta para `/login`.
 
 ### Profile setup
 
-`profile-setup.page.ts`: cria `AthleteProfile`, `FanProfile` ou `RoleProfile` conforme `WizardPath` escolhido no onboarding; marca wizard completo e vai para `/tabs/peladas`.
+`profile-setup.page.ts` abre depois do cadastro (desafio ja respondido). O primeiro passo mostra cinco perfis (atleta, arbitro, treinador, preparador fisico e scout) e **Outros…**, que abre o restante de `EVENT_REGISTRATION_ROLES`. O wizard seguinte e so do perfil escolhido: atleta (posicoes, medidas, extras), torcedor (pelada e partida) ou profissional (taxas, Pix, equipamento).
+
+Ao salvar, a mesma pagina pergunta se a pessoa organiza peladas ou e dona de um time:
+
+- **Organizo peladas** → `/pelada-create`
+- **Sou dono de um time** → `/team/form?new=1`
+- **Nao** → `/tabs/peladas`
+
+Nesse momento o wizard de perfil fica completo e o tour longo e dispensado (`setWizardTourDismissed`). **Completar depois** tambem dispensa o tour e vai para `/tabs/peladas`, sem essa pergunta. Se a pessoa voltar a `/profile-setup` com o wizard ja completo, a pergunta de pelada/time continua na tela.
 
 ### Assistente (Wizard de dicas)
 
-`WizardTourService` + overlay `app-wizard-tour`. Sequencia Seguir / Pular / Fechar. Flags `wizard_tour_*` no storage local sao **por usuario** (`:userId`), nao do aparelho. Abre sozinho so no primeiro uso daquela conta sem registros alem do perfil (pelada, socio, inscricao ou time). Menu **Usar o Wizard** reabre a qualquer momento.
+`WizardTourService` + overlay `app-wizard-tour`. Sequencia Seguir / Pular / Fechar. Flags `wizard_tour_*` no storage local sao **por usuario** (`:userId`), nao do aparelho. No primeiro acesso ele nao abre sozinho: a pergunta de pelada ou time acima substitui esse tour. O menu **Usar o Wizard** reabre o tour longo a qualquer momento (lendas, busca, mural e convite, conforme a escolha antiga de participacao ou o roteiro legado).
 
-No primeiro uso, depois do perfil de atleta (quando esse passo existe) e antes do papel de pelada ou de time ativo, o tour pergunta se a pessoa foi dono/presidente ou jogou em um time amador que nao esta mais em atividade. Sim abre `/legends?wizard=legendTeam` (busca; nome exato pede participacao em `/legends/team/:id?wizard=legendJoin`; termo ausente cadastra em `/legends/team/new` com vinculo `presidente` ou `ex_atleta`). Nao nas duas abre o cadastro de atleta lenda. A flag `wizard_tour_legend_prompt_done:userId` evita repetir o bloco. Concluir o pedido ou salvar o cadastro avanca o tour; nao encerra o restante.
+No tour aberto pelo menu, depois do perfil de atleta (quando esse passo existe) e antes do papel de pelada ou de time ativo, o tour pergunta se a pessoa foi dono/presidente ou jogou em um time amador que nao esta mais em atividade. Sim abre `/legends?wizard=legendTeam` (busca; nome exato pede participacao em `/legends/team/:id?wizard=legendJoin`; termo ausente cadastra em `/legends/team/new` com vinculo `presidente` ou `ex_atleta`). Nao nas duas abre o cadastro de atleta lenda. A flag `wizard_tour_legend_prompt_done:userId` evita repetir o bloco. Concluir o pedido ou salvar o cadastro avanca o tour; nao encerra o restante.
 
 ### Cadastro (anti-bot)
 
-Cloud `prepareSignupChallenge` + campos honeypot no formulario (`register.page.ts`). Fallback local se Cloud indisponivel.
+Cloud `prepareSignupChallenge` + campos honeypot no formulario (`register.page.ts`). Fallback local se Cloud indisponivel. O desafio da nuvem vale 10 minutos. Ao entrar no passo de verificacao com mais de 8 minutos, ou se o servidor responder que a verificacao expirou ou ja foi usada, o app pede outro desafio e mantem senha, foto e os demais dados.
 
 ---
 
@@ -431,7 +439,7 @@ Retorna `true` quando: taxa zero, isento, convidado por contrato/arbitro, anonim
 
 **Votacao:** um usuario confirma a cédula uma unica vez (`submitEventMuralBallot`); no maximo **2 notas 10** por evento por conta. **Integridade:** nao pode votar em si mesmo (pode votar em colegas do mesmo time ou adversarios); `MuralVote` so via Cloud (CLP). Rankings/destaques do **evento** continuam visiveis mesmo com poucos votantes; o app exibe nota de integridade quando ha &lt;3 votantes distintos. **Mural do app (craque geral):** ordenacao com confianca estatistica (volume de votos + avaliadores distintos + shrinkage bayesiano leve) e peso por **confiabilidade do avaliador** (`01e-voter-reliability.js`) no agregado; pelada/evento local mantem media simples na UI do evento. Midia: engajamento por reacoes/comentarios; views de TOP so de participantes confirmados (nao-autor); TOP midia exige ≥3 views.
 
-**Sumula:** edicao apenas pelo juiz confirmado dentro de `sumulaOpensAt`/`sumulaClosesAt` (e evento nao encerrado). **Confronto (`team_match`):** consulta disponivel para qualquer usuario logado do App; placar = soma dos gols marcados (nao inclui gols sofridos de goleiro); gols sofridos dos goleiros de um time nao podem ultrapassar os gols do adversario. **Explorar / Curiosidades (app, pelada, evento):** cards adicionais via `getMuralExploreCuriosities` — detalhes de gols e defesa de penalti vêm do **scout**; craque/goleiro MASTER (50+) e PROMESSA (≤20) usam **votos do mural** (distintos dos cards Promessa/Master das Conquistas, que são idade extrema); altura e mapa de atletas por endereço; filtro regional e desempate por cadastro mais antigo no app.
+**Sumula:** edicao apenas pelo juiz confirmado dentro de `sumulaOpensAt`/`sumulaClosesAt` (e evento nao encerrado). **Confronto (`team_match`):** consulta disponivel para qualquer usuario logado do App; placar = soma dos gols marcados (nao inclui gols sofridos de goleiro); gols sofridos dos goleiros de um time nao podem ultrapassar os gols do adversario. **Explorar / Curiosidades (app, pelada, evento):** cards adicionais via `getMuralExploreCuriosities` — detalhes de gols e defesa de penalti vêm do **scout**; craque/goleiro MASTER (50+) e PROMESSA (≤20) usam **votos do mural** (distintos dos cards Promessa/Master das Conquistas, que são idade extrema); altura e mapa de atletas por endereço (no app, perfis de atleta; na pelada e no evento, participantes confirmados com perfil ou papel de atleta/goleiro, com fallback para o mesmo conjunto da localização); filtro regional e desempate por cadastro mais antigo no app. Localização da pelada/evento lista as pessoas da cidade ou do bairro (imagem, apelido, posição e idade) em `getMuralParticipantLocationStats`.
 
 **Rankings e destaques do mural (app, pelada, confronto):** gols e cartões contam **somente** o registrado na sumula do juiz (`resolveMuralRefereeOnlyStat` em `08-scout-referee-performance.js`); apontamento scout alimenta o mural do **evento** (hubs, desempenho), nao goleador/cartões globais. Sem sumula salva, o atleta nao entra na contagem. Campo legado `Pelada.statsConflictSource` ignorado (sempre referee; UI removida). Empate de goleadores: um card por atleta empatado. **Desempate geral no mural (app/pelada/evento):** após nota/votos/gols empatados, vence o participante com **`User.createdAt` mais antigo**; idade continua como critério posterior em alguns rankings. Em pelada, apos o encerramento, qualquer perfil confirmado (ou admin) consulta em modo leitura.
 

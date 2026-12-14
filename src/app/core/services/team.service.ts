@@ -143,16 +143,16 @@ export class TeamService {
 
   async create(payload: CreateTeamPayload): Promise<AmateurTeam> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para cadastrar um time.');
+    if (!user) throw new Error('Faça login para cadastrar um time.');
 
     const mine = await this.listMine();
     if (mine.length >= MAX_TEAMS_PER_PRESIDENT) {
-      throw new Error(`Voce pode cadastrar no maximo ${MAX_TEAMS_PER_PRESIDENT} times.`);
+      throw new Error(`Você pode cadastrar no máximo ${MAX_TEAMS_PER_PRESIDENT} times.`);
     }
 
     const name = payload.name.trim();
     if (name.length < 2) {
-      throw new Error('Informe o nome do time (minimo 2 caracteres).');
+      throw new Error('Informe o nome do time (mínimo 2 caracteres).');
     }
 
     const uniform = getUniformById(payload.uniformId);
@@ -205,7 +205,7 @@ export class TeamService {
 
   async update(teamId: string, payload: UpdateTeamPayload): Promise<AmateurTeam> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para atualizar o time.');
+    if (!user) throw new Error('Faça login para atualizar o time.');
 
     const query = new Parse.Query(CLASS);
     const team = await query.get(teamId);

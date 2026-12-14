@@ -162,7 +162,7 @@ export class TeamFormPage {
 
   startCreate(): void {
     if (!this.canCreateMore && this.myTeams.length > 0) {
-      void this.showError(`Voce pode cadastrar no maximo ${MAX_TEAMS} times.`);
+      void this.showError(`Você pode cadastrar no máximo ${MAX_TEAMS} times.`);
       return;
     }
     this.mode = 'form';

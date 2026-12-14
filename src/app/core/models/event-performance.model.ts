@@ -45,7 +45,7 @@ export const MURAL_TARGET_ROLE_LABELS: Record<MuralTargetRole, string> = {
   cameraman: 'Cinegrafista',
   narrator: 'Narrador',
   coach: 'Treinador',
-  physical_trainer: 'Preparador Fisico',
+  physical_trainer: 'Preparador Físico',
   masseur: 'Massagista',
   kitman: 'Roupeiro',
   gandula: 'Gandula',

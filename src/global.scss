@@ -671,3 +671,19 @@ html.ion-palette-dark .cb-playful-card.cb-playful-card--users .cb-playful-card__
 html.ion-palette-dark .cb-playful-card .cb-playful-card__go {
   color: var(--cb-playful-card-go-fg, #0f172a);
 }
+
+ion-modal.password-prompt-modal {
+  --width: min(92vw, 22rem);
+  --height: fit-content;
+  --border-radius: 8px;
+}
+
+html[data-surface='dark'] ion-modal.password-prompt-modal {
+  --background: #2c2c30;
+  --ion-text-color: #f4f4f5;
+}
+
+html[data-surface='light'] ion-modal.password-prompt-modal {
+  --background: #ffffff;
+  --ion-text-color: #1a1a1a;
+}

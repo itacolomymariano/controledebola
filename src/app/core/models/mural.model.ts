@@ -101,6 +101,7 @@ export interface EventMuralDashboard {
     byState: Array<{ label: string; count: number }>;
     byCity: Array<{ label: string; count: number }>;
     byNeighborhood: Array<{ label: string; count: number }>;
+    members?: MuralParticipantLocationStats['members'];
   };
   myVotes?: MuralVote[];
   cloudAvailable: boolean;

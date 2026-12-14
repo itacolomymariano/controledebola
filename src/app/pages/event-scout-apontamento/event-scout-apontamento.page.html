@@ -58,8 +58,8 @@
         <ion-card-header>
           <ion-card-title>{{ 'eventScout.selectAthleteTitle' | t }}</ion-card-title>
           <ion-card-subtitle>
-            No modo Individual, cada scout aponta um unico atleta por evento. Atletas ja atribuidos a outro scout nao
-            aparecem. Use o modo Geral para apontar estatisticas simples de todos os atletas.
+            No modo Individual, cada scout aponta um único atleta por evento. Atletas já atribuidos a outro scout não
+            aparecem. Use o modo Geral para apontar estatísticas simples de todos os atletas.
           </ion-card-subtitle>
         </ion-card-header>
         <ion-card-content>
@@ -71,7 +71,7 @@
           ></ion-searchbar>
 
           @if (!filteredAthletes.length) {
-            <ion-note>Nenhum atleta disponivel para atribuicao.</ion-note>
+            <ion-note>Nenhum atleta disponível para atribuicao.</ion-note>
           } @else {
             <app-scout-athlete-strip
               [athletes]="filteredAthletes"

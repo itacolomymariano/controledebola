@@ -23,7 +23,7 @@ export class RefereeSumulaService {
     } catch (error: unknown) {
       if (isInvalidCloudFunctionError(error)) {
         throw new Error(
-          'Sumula do evento indisponivel. Publique o Cloud Code atualizado no Back4App.'
+          'Súmula do evento indisponivel. Publique o Cloud Code atualizado no Back4App.'
         );
       }
       throw new Error(parseErrorMessage(error));
@@ -39,7 +39,7 @@ export class RefereeSumulaService {
     } catch (error: unknown) {
       if (isInvalidCloudFunctionError(error)) {
         throw new Error(
-          'Nao foi possivel salvar a sumula. Publique o Cloud Code atualizado no Back4App.'
+          'Não foi possível salvar a súmula. Publique o Cloud Code atualizado no Back4App.'
         );
       }
       throw new Error(parseErrorMessage(error));
@@ -64,7 +64,7 @@ export class RefereeSumulaService {
     } catch (error: unknown) {
       if (isInvalidCloudFunctionError(error)) {
         throw new Error(
-          'Nao foi possivel salvar a sumula. Publique o Cloud Code atualizado no Back4App.'
+          'Não foi possível salvar a súmula. Publique o Cloud Code atualizado no Back4App.'
         );
       }
       throw new Error(parseErrorMessage(error));
@@ -87,7 +87,7 @@ export class RefereeSumulaService {
     } catch (error: unknown) {
       if (isInvalidCloudFunctionError(error)) {
         throw new Error(
-          'Nao foi possivel salvar a observacao. Publique o Cloud Code atualizado no Back4App.'
+          'Não foi possível salvar a observação. Publique o Cloud Code atualizado no Back4App.'
         );
       }
       throw new Error(parseErrorMessage(error));

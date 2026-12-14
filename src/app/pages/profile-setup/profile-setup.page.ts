@@ -5,8 +5,8 @@ import { AlertController, LoadingController } from '@ionic/angular';
 import { Subscription, merge } from 'rxjs';
 import { partsToHeightCm } from '../../core/models/athlete-profile.model';
 import {
-  EVENT_REGISTRATION_ROLES,
-  PROFILE_ROLE_FALLBACK_LABELS,
+  PROFILE_SETUP_FEATURED_ROLES,
+  PROFILE_SETUP_OTHER_ROLES,
   ProfileRole,
 } from '../../core/models/profile-role.model';
 import {
@@ -19,7 +19,6 @@ import {
   roleProfileFieldLabels,
 } from '../../core/models/role-profile.model';
 import { formatAppReleaseFullLabel } from '../../core/constants/app-release-display.util';
-import { WizardPath } from '../../core/models/wizard.model';
 import { AppStorageService } from '../../core/services/app-storage.service';
 import { AthleteProfileService } from '../../core/services/athlete-profile.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -31,7 +30,8 @@ import { AthleteProfileFieldsSection } from '../../shared/components/athlete-pro
 import { RoleProfileFieldsSection } from '../../shared/components/role-profile-fields/role-profile-fields.component';
 import { PlayfulCardTone } from '../../shared/components/playful-card/playful-card.component';
 
-type OtherSetupStep = 'pick' | 'form' | 'fan';
+type SetupPhase = 'pick' | 'athlete' | 'fan' | 'pro' | 'organizer';
+type ProfilePickList = 'featured' | 'others';
 type AthleteSetupStep = 'positions' | 'measures' | 'extras';
 type FanSetupStep = 'fanPelada' | 'fanMatch';
 type ProSetupStep = 'proRates' | 'proPix' | 'proGear';
@@ -49,9 +49,9 @@ export class ProfileSetupPage implements OnDestroy {
   readonly appVersion = formatAppReleaseFullLabel();
 
   loading = true;
-  wizardPath: WizardPath | null = null;
+  setupPhase: SetupPhase = 'pick';
+  pickList: ProfilePickList = 'featured';
   selectedRole: ProfileRole | null = null;
-  otherStep: OtherSetupStep = 'pick';
   otherForm: FormGroup = this.fb.group({});
 
   athleteStepIndex = 0;
@@ -59,10 +59,9 @@ export class ProfileSetupPage implements OnDestroy {
   proStepIndex = 0;
   proSteps: ProSetupStep[] = [];
 
-  otherRoles = EVENT_REGISTRATION_ROLES.filter((role) => role !== 'athlete').map((value) => ({
-    value,
-    label: PROFILE_ROLE_FALLBACK_LABELS[value],
-  }));
+  get visibleRoles(): ProfileRole[] {
+    return this.pickList === 'others' ? PROFILE_SETUP_OTHER_ROLES : PROFILE_SETUP_FEATURED_ROLES;
+  }
 
   private readonly rolePlayfulTones: PlayfulCardTone[] = ['peladas', 'confrontos', 'times', 'users'];
 
@@ -110,7 +109,12 @@ export class ProfileSetupPage implements OnDestroy {
   ) {}
 
   get selectedRoleLabel(): string {
-    return this.selectedRole ? PROFILE_ROLE_FALLBACK_LABELS[this.selectedRole] : '';
+    return this.selectedRole ? this.i18n.t(`profileRole.${this.selectedRole}`) : '';
+  }
+
+  roleCardLabel(role: ProfileRole): string {
+    if (role === 'referee') return this.i18n.t('profileSetup.pickRole.referee');
+    return this.i18n.t(`profileRole.${role}`);
   }
 
   get isProfessionalSelected(): boolean {
@@ -123,10 +127,7 @@ export class ProfileSetupPage implements OnDestroy {
 
   get showWizardProgress(): boolean {
     if (this.loading) return false;
-    if (this.wizardPath === 'athlete') return true;
-    if (this.wizardPath === 'other' && this.otherStep === 'fan') return true;
-    if (this.wizardPath === 'other' && this.otherStep === 'form' && this.proSteps.length > 0) return true;
-    return false;
+    return this.setupPhase === 'athlete' || this.setupPhase === 'fan' || this.setupPhase === 'pro';
   }
 
   get wizardProgress(): number {
@@ -136,16 +137,16 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   get wizardStepCurrent(): number {
-    if (this.wizardPath === 'athlete') return this.athleteStepIndex;
-    if (this.otherStep === 'fan') return this.fanStepIndex;
-    if (this.otherStep === 'form') return this.proStepIndex;
+    if (this.setupPhase === 'athlete') return this.athleteStepIndex;
+    if (this.setupPhase === 'fan') return this.fanStepIndex;
+    if (this.setupPhase === 'pro') return this.proStepIndex;
     return 0;
   }
 
   get wizardStepTotal(): number {
-    if (this.wizardPath === 'athlete') return ATHLETE_STEPS.length;
-    if (this.otherStep === 'fan') return FAN_STEPS.length;
-    if (this.otherStep === 'form') return this.proSteps.length;
+    if (this.setupPhase === 'athlete') return ATHLETE_STEPS.length;
+    if (this.setupPhase === 'fan') return FAN_STEPS.length;
+    if (this.setupPhase === 'pro') return this.proSteps.length;
     return 0;
   }
 
@@ -189,10 +190,10 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   stepTitleKey(): string {
-    if (this.wizardPath === 'athlete') {
+    if (this.setupPhase === 'athlete') {
       return `profileSetup.wizard.step.${this.currentAthleteStep}.title`;
     }
-    if (this.otherStep === 'fan') {
+    if (this.setupPhase === 'fan') {
       return `profileSetup.wizard.step.${this.currentFanStep}.title`;
     }
     if (this.currentProStep) {
@@ -202,10 +203,10 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   stepLeadKey(): string {
-    if (this.wizardPath === 'athlete') {
+    if (this.setupPhase === 'athlete') {
       return `profileSetup.wizard.step.${this.currentAthleteStep}.lead`;
     }
-    if (this.otherStep === 'fan') {
+    if (this.setupPhase === 'fan') {
       return `profileSetup.wizard.step.${this.currentFanStep}.lead`;
     }
     if (this.currentProStep) {
@@ -215,7 +216,7 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   stepHintKey(): string {
-    if (this.wizardPath === 'athlete') {
+    if (this.setupPhase === 'athlete') {
       const map: Record<AthleteSetupStep, string> = {
         positions: 'profileSetup.hint.positions',
         measures: 'profileSetup.hint.measures',
@@ -223,7 +224,7 @@ export class ProfileSetupPage implements OnDestroy {
       };
       return map[this.currentAthleteStep];
     }
-    if (this.otherStep === 'fan') {
+    if (this.setupPhase === 'fan') {
       return this.currentFanStep === 'fanPelada'
         ? 'profileSetup.hint.fanPelada'
         : 'profileSetup.hint.fanMatch';
@@ -239,13 +240,16 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   async ionViewWillEnter(): Promise<void> {
-    this.wizardPath = await this.storage.getWizardPath();
-    if (!this.wizardPath) {
-      await this.router.navigateByUrl('/tabs/peladas', { replaceUrl: true });
+    this.loading = false;
+    if (await this.storage.isProfileWizardComplete()) {
+      this.setupPhase = 'organizer';
+      this.cdr.markForCheck();
       return;
     }
-    this.loading = false;
+    this.setupPhase = 'pick';
+    this.pickList = 'featured';
     await this.restoreDraft();
+    this.formSub?.unsubscribe();
     this.formSub = merge(
       this.athleteForm.valueChanges,
       this.fanForm.valueChanges,
@@ -261,16 +265,40 @@ export class ProfileSetupPage implements OnDestroy {
 
   selectRole(role: ProfileRole): void {
     this.selectedRole = role;
-    this.otherStep = 'pick';
-    this.otherForm = this.fb.group({});
-    this.scheduleDraftSave();
+    this.continueFromPick();
   }
 
-  continueOtherProfile(): void {
+  showOtherRoles(): void {
+    this.pickList = 'others';
+    if (!this.selectedRole || !PROFILE_SETUP_OTHER_ROLES.includes(this.selectedRole)) {
+      this.selectedRole = null;
+    }
+    this.scheduleDraftSave();
+    this.cdr.markForCheck();
+  }
+
+  backToFeaturedPick(): void {
+    this.pickList = 'featured';
+    if (this.selectedRole && PROFILE_SETUP_OTHER_ROLES.includes(this.selectedRole)) {
+      this.selectedRole = null;
+    }
+    this.scheduleDraftSave();
+    this.cdr.markForCheck();
+  }
+
+  continueFromPick(): void {
     if (!this.selectedRole) return;
 
+    if (this.selectedRole === 'athlete') {
+      this.setupPhase = 'athlete';
+      this.athleteStepIndex = 0;
+      this.scheduleDraftSave();
+      this.cdr.markForCheck();
+      return;
+    }
+
     if (this.selectedRole === 'fan') {
-      this.otherStep = 'fan';
+      this.setupPhase = 'fan';
       this.fanStepIndex = 0;
       this.scheduleDraftSave();
       this.cdr.markForCheck();
@@ -281,7 +309,7 @@ export class ProfileSetupPage implements OnDestroy {
       this.otherForm = buildRoleProfileForm(this.fb, this.selectedRole);
       this.proSteps = this.buildProSteps(this.selectedRole);
       this.proStepIndex = 0;
-      this.otherStep = 'form';
+      this.setupPhase = 'pro';
       this.scheduleDraftSave();
       this.cdr.markForCheck();
     }
@@ -290,21 +318,21 @@ export class ProfileSetupPage implements OnDestroy {
   goWizardNext(): void {
     if (!this.validateCurrentWizardStep()) return;
 
-    if (this.wizardPath === 'athlete') {
+    if (this.setupPhase === 'athlete') {
       if (this.athleteStepIndex < ATHLETE_STEPS.length - 1) {
         this.athleteStepIndex += 1;
       } else {
         void this.saveAthleteProfile();
         return;
       }
-    } else if (this.otherStep === 'fan') {
+    } else if (this.setupPhase === 'fan') {
       if (this.fanStepIndex < FAN_STEPS.length - 1) {
         this.fanStepIndex += 1;
       } else {
         void this.saveOtherProfile();
         return;
       }
-    } else if (this.otherStep === 'form') {
+    } else if (this.setupPhase === 'pro') {
       if (this.proStepIndex < this.proSteps.length - 1) {
         this.proStepIndex += 1;
       } else {
@@ -318,13 +346,13 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   goWizardBack(): void {
-    if (this.wizardPath === 'athlete' && this.athleteStepIndex > 0) {
+    if (this.setupPhase === 'athlete' && this.athleteStepIndex > 0) {
       this.athleteStepIndex -= 1;
-    } else if (this.otherStep === 'fan' && this.fanStepIndex > 0) {
+    } else if (this.setupPhase === 'fan' && this.fanStepIndex > 0) {
       this.fanStepIndex -= 1;
-    } else if (this.otherStep === 'form' && this.proStepIndex > 0) {
+    } else if (this.setupPhase === 'pro' && this.proStepIndex > 0) {
       this.proStepIndex -= 1;
-    } else if (this.otherStep === 'fan' || this.otherStep === 'form') {
+    } else {
       this.backToRolePick();
       return;
     }
@@ -333,13 +361,13 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   validateCurrentWizardStep(): boolean {
-    if (this.wizardPath === 'athlete') {
+    if (this.setupPhase === 'athlete') {
       return this.validateAthleteStep(this.currentAthleteStep);
     }
-    if (this.otherStep === 'fan') {
+    if (this.setupPhase === 'fan') {
       return true;
     }
-    if (this.otherStep === 'form' && this.selectedRole && isProfessionalRole(this.selectedRole)) {
+    if (this.setupPhase === 'pro' && this.selectedRole && isProfessionalRole(this.selectedRole)) {
       return this.validateProStep(this.currentProSection, this.selectedRole);
     }
     return true;
@@ -406,7 +434,10 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   backToRolePick(): void {
-    this.otherStep = 'pick';
+    this.setupPhase = 'pick';
+    this.pickList =
+      this.selectedRole && PROFILE_SETUP_OTHER_ROLES.includes(this.selectedRole) ? 'others' : 'featured';
+    this.athleteStepIndex = 0;
     this.fanStepIndex = 0;
     this.proStepIndex = 0;
     this.scheduleDraftSave();
@@ -442,7 +473,7 @@ export class ProfileSetupPage implements OnDestroy {
         teamMatchRate: v.teamMatchRate != null ? Number(v.teamMatchRate) : undefined,
       });
       await this.auth.setPrimaryRole('athlete');
-      await this.finishSetup();
+      await this.showOrganizerQuestion();
     } catch (error: unknown) {
       await this.showError(error instanceof Error ? error.message : this.i18n.t('profileSetup.saveError'));
     } finally {
@@ -481,7 +512,7 @@ export class ProfileSetupPage implements OnDestroy {
         payloadFromRoleProfileForm(this.selectedRole, this.otherForm.getRawValue())
       );
       await this.auth.setPrimaryRole(this.selectedRole);
-      await this.finishSetup();
+      await this.showOrganizerQuestion();
     } catch (error: unknown) {
       await this.showError(error instanceof Error ? error.message : this.i18n.t('profileSetup.saveError'));
     } finally {
@@ -503,7 +534,7 @@ export class ProfileSetupPage implements OnDestroy {
         acceptsPaidCommitments: !!v.acceptsPaidCommitments,
       });
       await this.auth.setPrimaryRole('fan');
-      await this.finishSetup();
+      await this.showOrganizerQuestion();
     } catch (error: unknown) {
       await this.showError(error instanceof Error ? error.message : this.i18n.t('profileSetup.saveError'));
     } finally {
@@ -511,14 +542,38 @@ export class ProfileSetupPage implements OnDestroy {
     }
   }
 
-  async skip(): Promise<void> {
-    await this.finishSetup();
-  }
-
-  private async finishSetup(): Promise<void> {
-    await this.storage.clearProfileSetupDraft();
+  async showOrganizerQuestion(): Promise<void> {
     await this.storage.setProfileWizardComplete();
     await this.storage.clearWizardPath();
+    await this.storage.clearProfileSetupDraft();
+    const userId = this.auth.getCurrentUser()?.id;
+    if (userId) {
+      await this.storage.setWizardTourDismissed(userId);
+    }
+    this.setupPhase = 'organizer';
+    this.cdr.markForCheck();
+  }
+
+  async navigateOrganizerPelada(): Promise<void> {
+    await this.router.navigateByUrl('/pelada-create');
+  }
+
+  async navigateOrganizerTeam(): Promise<void> {
+    await this.router.navigateByUrl('/team/form?new=1');
+  }
+
+  async navigateOrganizerNo(): Promise<void> {
+    await this.router.navigateByUrl('/tabs/peladas', { replaceUrl: true });
+  }
+
+  async skip(): Promise<void> {
+    await this.storage.setProfileWizardComplete();
+    await this.storage.clearWizardPath();
+    await this.storage.clearProfileSetupDraft();
+    const userId = this.auth.getCurrentUser()?.id;
+    if (userId) {
+      await this.storage.setWizardTourDismissed(userId);
+    }
     await this.router.navigateByUrl('/tabs/peladas', { replaceUrl: true });
   }
 
@@ -538,9 +593,10 @@ export class ProfileSetupPage implements OnDestroy {
   }
 
   private async persistDraft(): Promise<void> {
+    if (this.setupPhase === 'organizer') return;
     await this.storage.setProfileSetupDraft({
-      wizardPath: this.wizardPath,
-      otherStep: this.otherStep,
+      setupPhase: this.setupPhase,
+      pickList: this.pickList,
       selectedRole: this.selectedRole,
       athleteStepIndex: this.athleteStepIndex,
       fanStepIndex: this.fanStepIndex,
@@ -555,20 +611,55 @@ export class ProfileSetupPage implements OnDestroy {
     const draft = await this.storage.getProfileSetupDraft();
     if (!draft) return;
 
-    if (draft.selectedRole) this.selectedRole = draft.selectedRole as ProfileRole;
-    if (draft.otherStep === 'pick' || draft.otherStep === 'form' || draft.otherStep === 'fan') {
-      this.otherStep = draft.otherStep;
+    if (draft.selectedRole) {
+      this.selectedRole = draft.selectedRole as ProfileRole;
     }
+    if (draft.pickList === 'others' || draft.pickList === 'featured') {
+      this.pickList = draft.pickList;
+    } else if (
+      this.selectedRole &&
+      PROFILE_SETUP_OTHER_ROLES.includes(this.selectedRole)
+    ) {
+      this.pickList = 'others';
+    }
+
+    const phase = draft.setupPhase as SetupPhase | undefined;
+    if (phase === 'athlete' && this.selectedRole === 'athlete') {
+      this.setupPhase = 'athlete';
+    } else if (phase === 'fan' && this.selectedRole === 'fan') {
+      this.setupPhase = 'fan';
+    } else if (
+      phase === 'pro' &&
+      this.selectedRole &&
+      isProfessionalRole(this.selectedRole)
+    ) {
+      this.setupPhase = 'pro';
+      this.otherForm = buildRoleProfileForm(this.fb, this.selectedRole);
+      this.proSteps = this.buildProSteps(this.selectedRole);
+    } else if (draft.wizardPath === 'athlete') {
+      this.selectedRole = 'athlete';
+      this.setupPhase = 'athlete';
+    } else if (draft.wizardPath === 'other') {
+      if (draft.otherStep === 'fan' && this.selectedRole === 'fan') {
+        this.setupPhase = 'fan';
+      } else if (
+        draft.otherStep === 'form' &&
+        this.selectedRole &&
+        isProfessionalRole(this.selectedRole)
+      ) {
+        this.setupPhase = 'pro';
+        this.otherForm = buildRoleProfileForm(this.fb, this.selectedRole);
+        this.proSteps = this.buildProSteps(this.selectedRole);
+      }
+    }
+
     if (typeof draft.athleteStepIndex === 'number') this.athleteStepIndex = draft.athleteStepIndex;
     if (typeof draft.fanStepIndex === 'number') this.fanStepIndex = draft.fanStepIndex;
 
     if (draft.athleteForm) this.athleteForm.patchValue(draft.athleteForm, { emitEvent: false });
-
     if (draft.fanForm) this.fanForm.patchValue(draft.fanForm, { emitEvent: false });
 
-    if (this.selectedRole && isProfessionalRole(this.selectedRole) && this.otherStep === 'form') {
-      this.otherForm = buildRoleProfileForm(this.fb, this.selectedRole);
-      this.proSteps = this.buildProSteps(this.selectedRole);
+    if (this.setupPhase === 'pro' && this.selectedRole && isProfessionalRole(this.selectedRole)) {
       if (draft.otherForm) this.otherForm.patchValue(draft.otherForm, { emitEvent: false });
       if (typeof draft.proStepIndex === 'number') this.proStepIndex = draft.proStepIndex;
     }

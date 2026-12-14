@@ -244,7 +244,7 @@ export class PushNotificationService {
     const body = notification.body || data.body || data.alert || '';
     const toast = await this.toastCtrl.create({
       header: title,
-      message: body || 'Nova notificacao recebida.',
+      message: body || 'Nova notificação recebida.',
       duration: 4500,
       color: 'primary',
       position: 'top',

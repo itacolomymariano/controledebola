@@ -94,7 +94,7 @@ export function buildPositionGroups(athletes: TeamSplitAthlete[]): Array<{
 }> {
   const map = new Map<string, TeamSplitAthlete[]>();
   for (const athlete of athletes) {
-    const position = athlete.primaryPosition?.trim() || 'Sem posicao';
+    const position = athlete.primaryPosition?.trim() || 'Sem posição';
     if (!map.has(position)) map.set(position, []);
     map.get(position)!.push(athlete);
   }

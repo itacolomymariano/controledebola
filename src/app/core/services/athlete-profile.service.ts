@@ -56,7 +56,7 @@ export class AthleteProfileService {
 
   async create(payload: CreateAthleteProfilePayload): Promise<AthleteProfile> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para criar o perfil de atleta.');
+    if (!user) throw new Error('Faça login para criar o perfil de atleta.');
 
     const existing = await this.getForCurrentUser();
     if (existing) return existing;
@@ -104,12 +104,12 @@ export class AthleteProfileService {
 
   async update(payload: UpdateAthleteProfilePayload): Promise<AthleteProfile> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para atualizar o perfil de atleta.');
+    if (!user) throw new Error('Faça login para atualizar o perfil de atleta.');
 
     const query = new Parse.Query(CLASS);
     query.equalTo('user', user);
     const profile = await query.first();
-    if (!profile) throw new Error('Perfil de atleta nao encontrado.');
+    if (!profile) throw new Error('Perfil de atleta não encontrado.');
 
     if (payload.primaryPosition !== undefined) profile.set('primaryPosition', payload.primaryPosition);
     if (payload.secondaryPosition !== undefined) {
@@ -207,7 +207,7 @@ export class AthleteProfileService {
 
   async removePlayedTeamLink(link: Pick<AthletePlayedTeamLink, 'kind' | 'teamId' | 'label'>): Promise<void> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
     try {
       await Parse.Cloud.run('removeAthletePlayedTeamLink', {
         kind: link.kind,

@@ -16,8 +16,8 @@
 
   @if (!loading) {
     <ion-note color="medium" class="ion-margin-bottom">
-      Envie um video dos melhores momentos (max. 5 minutos) para o mural do evento. Se ja existir video,
-      o anterior sera substituido.
+      Envie um vídeo dos melhores momentos (max. 5 minutos) para o mural do evento. Se já existir vídeo,
+      o anterior será substituído.
     </ion-note>
 
     <ion-card>
@@ -48,24 +48,24 @@
         <input #videoInput type="file" accept="video/*" hidden (change)="onVideoSelected($event)" />
         <ion-button expand="block" fill="outline" class="ion-margin-top" (click)="videoInput.click()">
           <ion-icon slot="start" name="videocam-outline"></ion-icon>
-          Selecionar video
+          Selecionar vídeo
         </ion-button>
 
         @if (videoPreviewUrl) {
           <video class="coverage-preview" controls [src]="videoPreviewUrl"></video>
           @if (durationSec) {
-            <ion-note>Duracao: {{ formatDuration(durationSec) }}</ion-note>
+            <ion-note>Duração: {{ formatDuration(durationSec) }}</ion-note>
           }
         }
 
         @if (existing && !videoFile) {
           <ion-note color="medium" class="ion-margin-top">
-            Ha um video publicado. Selecione outro arquivo para substituir, ou reenvie com novo titulo/descricao.
+            Ha um vídeo publicado. Selecione outro arquivo para substituir, ou reenvie com novo título/descrição.
           </ion-note>
         }
 
         <ion-button expand="block" class="ion-margin-top" [disabled]="publishing" (click)="publish()">
-          Enviar video ao mural
+          Enviar vídeo ao mural
         </ion-button>
       </ion-card-content>
     </ion-card>

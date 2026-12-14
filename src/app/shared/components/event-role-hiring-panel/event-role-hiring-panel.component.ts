@@ -341,10 +341,10 @@ export class EventRoleHiringPanelComponent implements OnChanges {
         if (invitation.paymentReleased || invitation.paymentConfirmedByAdmin) {
           return 'Pagamento enviado pelo admin';
         }
-        if (invitation.presenceConfirmed) return 'Presenca confirmada';
+        if (invitation.presenceConfirmed) return 'Presença confirmada';
         return invitation.attendanceMode === 'remote'
           ? 'Aguardando confirmacao remota'
-          : 'Aceito — aguardando presenca';
+          : 'Aceito — aguardando presença';
       case 'declined':
         return 'Recusado';
       case 'cancelled':

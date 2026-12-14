@@ -87,7 +87,7 @@ Cole em: App Store Connect → **Reply to App Review**. Depois **Submit for Revi
 |-----------|----------|
 | 5.1.1 endereco | Obrigatorio: eventos proximos e rankings locais |
 | 2.3.8 icone | Logo no IPA |
-| 5.1.1 exclusao | **Meu Perfil → Excluir conta** |
+| 5.1.1 exclusao | Menu sanduiche **Excluir conta** (tambem em Meu Perfil e Meus dados) |
 | 2.1(a) foto | Capacitor Camera |
 | 2.3.3 iPad | Resolvido tornando o app iPhone-only na 1.0.3 |
 

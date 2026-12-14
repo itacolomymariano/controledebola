@@ -98,7 +98,7 @@ export function commentDisciplineViolation(text: string): string | null {
     if (!normalizedTerm) continue;
     if (normalizedTerm.includes(' ')) {
       if (normalized.includes(normalizedTerm)) {
-        return 'Comentario fora da disciplina do app. Remova palavroes ou palavras de baixo calao.';
+        return 'Comentário fora da disciplina do app. Remova palavroes ou palavras de baixo calao.';
       }
       continue;
     }
@@ -107,7 +107,7 @@ export function commentDisciplineViolation(text: string): string | null {
       if (normalizedTerm.length <= 3 && !wordRe.test(normalized)) {
         continue;
       }
-      return 'Comentario fora da disciplina do app. Remova palavroes ou palavras de baixo calao.';
+      return 'Comentário fora da disciplina do app. Remova palavroes ou palavras de baixo calao.';
     }
   }
   for (const term of TEXT_DISCIPLINE_EXTRA_TERMS) {

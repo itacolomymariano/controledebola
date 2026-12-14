@@ -181,20 +181,20 @@ export class PeladaMembershipService {
     display?: MemberDisplayFields
   ): Promise<PeladaMembership> {
     const admin = Parse.User.current();
-    if (!admin) throw new Error('Faca login.');
+    if (!admin) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');
     const peladaObj = await peladaQuery.get(peladaId);
     const peladaAdmin = peladaObj.get('admin') as Parse.User | undefined;
     if (peladaAdmin?.id !== admin.id) {
-      throw new Error('Apenas o administrador pode adicionar socios.');
+      throw new Error('Apenas o administrador pode adicionar sócios.');
     }
 
     const existing = await this.getForUser(peladaId, userId);
     if (existing) {
       if (existing.status === 'active') {
-        throw new Error('Usuario ja e socio desta pelada.');
+        throw new Error('Usuário já é sócio desta pelada.');
       }
       return this.updateStatus(existing.objectId, 'active', display);
     }
@@ -224,14 +224,14 @@ export class PeladaMembershipService {
     display?: MemberDisplayFields
   ): Promise<PeladaMembership | null> {
     const admin = Parse.User.current();
-    if (!admin) throw new Error('Faca login.');
+    if (!admin) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');
     const peladaObj = await peladaQuery.get(peladaId);
     const peladaAdmin = peladaObj.get('admin') as Parse.User | undefined;
     if (peladaAdmin?.id !== admin.id) {
-      throw new Error('Apenas o administrador pode alterar socios.');
+      throw new Error('Apenas o administrador pode alterar sócios.');
     }
 
     const existing = await this.getForUser(peladaId, userId);
@@ -244,7 +244,7 @@ export class PeladaMembershipService {
         ).length;
         const alreadyActive = existing?.status === 'active';
         if (!alreadyActive && activeCount >= maxSocios) {
-          throw new Error(`Limite de ${maxSocios} socios atingido nesta pelada.`);
+          throw new Error(`Limite de ${maxSocios} sócios atingido nesta pelada.`);
         }
       }
 
@@ -270,7 +270,7 @@ export class PeladaMembershipService {
     display?: MemberDisplayFields
   ): Promise<PeladaMembership> {
     const admin = Parse.User.current();
-    if (!admin) throw new Error('Faca login.');
+    if (!admin) throw new Error('Faça login.');
 
     const query = new Parse.Query(CLASS);
     query.include(['user', 'pelada']);
@@ -295,11 +295,11 @@ export class PeladaMembershipService {
 
   async requestMembership(peladaId: string): Promise<PeladaMembership> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para solicitar socio.');
+    if (!user) throw new Error('Faça login para solicitar sócio.');
 
     const existing = await this.getForCurrentUser(peladaId);
     if (existing) {
-      throw new Error('Voce ja possui vinculo com esta pelada.');
+      throw new Error('Você já possui vinculo com esta pelada.');
     }
 
     const pelada = Parse.Object.extend('Pelada');

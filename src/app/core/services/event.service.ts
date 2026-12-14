@@ -386,8 +386,8 @@ export class EventService {
     const complement = conflict.locationComplement.trim();
     const complementLabel = complement ? `, complemento "${complement}"` : '';
     return (
-      `Ja existe o evento "${conflict.eventName}" no mesmo local${complementLabel} e horario ` +
-      `(${start} - ${end}). Escolha outra data, horario, local ou complemento.`
+      `Já existe o evento "${conflict.eventName}" no mesmo local${complementLabel} e horário ` +
+      `(${start} - ${end}). Escolha outra data, horário, local ou complemento.`
     );
   }
 
@@ -397,7 +397,7 @@ export class EventService {
   }> {
     const user = Parse.User.current();
     if (!user) {
-      throw new Error('Faca login para criar um evento.');
+      throw new Error('Faça login para criar um evento.');
     }
 
     const locationComplement = payload.locationComplement?.trim() ?? '';
@@ -418,7 +418,7 @@ export class EventService {
     const pixKey3 = payload.pixKey3?.trim() ?? '';
 
     if (participationFee > 0 && !hasPixKey(pixKey1, pixKey2, pixKey3)) {
-      throw new Error('Informe ao menos uma chave PIX quando houver valor de participacao.');
+      throw new Error('Informe ao menos uma chave PIX quando houver valor de participação.');
     }
 
     const registrationOpensAt = payload.registrationOpensAt ?? new Date();
@@ -880,7 +880,7 @@ export class EventService {
   async updateAdminSettings(eventId: string, payload: UpdateEventAdminPayload): Promise<PeladaEvent> {
     const user = Parse.User.current();
     if (!user) {
-      throw new Error('Faca login para atualizar o evento.');
+      throw new Error('Faça login para atualizar o evento.');
     }
 
     const query = new Parse.Query(EVENT_CLASS);
@@ -893,7 +893,7 @@ export class EventService {
     }
 
     if (payload.registrationClosesAt <= payload.registrationOpensAt) {
-      throw new Error('O encerramento das inscricoes deve ser apos a abertura.');
+      throw new Error('O encerramento das inscrições deve ser após a abertura.');
     }
 
     const type = eventObj.get('type') as EventType;
@@ -912,7 +912,7 @@ export class EventService {
       eventObj.unset('votingClosesAt');
     } else if (payload.votingOpensAt && payload.votingClosesAt) {
       if (payload.votingClosesAt <= payload.votingOpensAt) {
-        throw new Error('O encerramento da votacao deve ser apos a abertura.');
+        throw new Error('O encerramento da votação deve ser após a abertura.');
       }
       eventObj.set('votingOpensAt', payload.votingOpensAt);
       eventObj.set('votingClosesAt', payload.votingClosesAt);
@@ -943,7 +943,7 @@ export class EventService {
       const pixKey3 = payload.pixKey3?.trim() ?? '';
 
       if (participationFee > 0 && !hasPixKey(pixKey1, pixKey2, pixKey3)) {
-        throw new Error('Informe ao menos uma chave PIX quando o valor da participacao for maior que zero.');
+        throw new Error('Informe ao menos uma chave PIX quando o valor da participação for maior que zero.');
       }
 
       eventObj.set('participationFee', participationFee);
@@ -1283,10 +1283,10 @@ export class EventService {
       return;
     }
     if (!opensAt || !closesAt) {
-      throw new Error(`Informe abertura e encerramento do periodo de ${label}, ou deixe ambos em branco.`);
+      throw new Error(`Informe abertura e encerramento do período de ${label}, ou deixe ambos em branco.`);
     }
     if (closesAt <= opensAt) {
-      throw new Error(`O encerramento do periodo de ${label} deve ser apos a abertura.`);
+      throw new Error(`O encerramento do período de ${label} deve ser após a abertura.`);
     }
     eventObj.set(openField, opensAt);
     eventObj.set(closeField, closesAt);

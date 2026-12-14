@@ -21,7 +21,7 @@ export const PROFILE_ROLE_FALLBACK_LABELS: Record<ProfileRole, string> = {
   cameraman: 'Cinegrafista',
   narrator: 'Narrador',
   coach: 'Treinador',
-  physical_trainer: 'Preparador Fisico',
+  physical_trainer: 'Preparador Físico',
   masseur: 'Massagista',
   kitman: 'Roupeiro',
   gandula: 'Gandula',
@@ -38,7 +38,7 @@ export const PROFILE_ROLE_SEARCH_ALIASES: Record<ProfileRole, string[]> = {
   cameraman: ['cinegrafista', 'cinegrafistas'],
   narrator: ['narrador', 'narradores', 'radialista', 'radialistas'],
   coach: ['treinador', 'treinadores', 'tecnico', 'tecnicos'],
-  physical_trainer: ['preparador', 'preparador fisico', 'preparadores'],
+  physical_trainer: ['preparador', 'preparador físico', 'preparadores'],
   masseur: ['massagista', 'massagistas'],
   kitman: ['ropeiro', 'ropeiros'],
   gandula: ['gandula', 'gandulas'],
@@ -61,3 +61,19 @@ export const EVENT_REGISTRATION_ROLES: ProfileRole[] = [
   'gatekeeper',
   'fan',
 ];
+
+/** Primeira pergunta do profile-setup, nesta ordem. */
+export const PROFILE_SETUP_FEATURED_ROLES: ProfileRole[] = [
+  'athlete',
+  'referee',
+  'coach',
+  'physical_trainer',
+  'scout',
+];
+
+const PROFILE_SETUP_FEATURED_ROLE_SET = new Set<ProfileRole>(PROFILE_SETUP_FEATURED_ROLES);
+
+/** Demais perfis, na ordem de EVENT_REGISTRATION_ROLES. */
+export const PROFILE_SETUP_OTHER_ROLES: ProfileRole[] = EVENT_REGISTRATION_ROLES.filter(
+  (role) => !PROFILE_SETUP_FEATURED_ROLE_SET.has(role)
+);

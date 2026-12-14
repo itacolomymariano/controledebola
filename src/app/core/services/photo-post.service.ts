@@ -66,7 +66,7 @@ export class PhotoPostService {
     );
     const imageUrl = this.parseFileService.getFileUrl(parseFile);
     if (!imageUrl) {
-      throw new Error('Nao foi possivel obter a URL da foto.');
+      throw new Error('Não foi possível obter a URL da foto.');
     }
     const params: Record<string, unknown> = {
       subjectKind,
@@ -79,7 +79,7 @@ export class PhotoPostService {
     }
     const result = await Parse.Cloud.run('createPhotoPost', params);
     if (!result?.post) {
-      throw new Error(parseErrorMessage(new Error('Resposta invalida ao publicar foto.')));
+      throw new Error(parseErrorMessage(new Error('Resposta inválida ao publicar foto.')));
     }
     return this.mapPost(result.post as Record<string, unknown>);
   }
@@ -116,7 +116,7 @@ export class PhotoPostService {
       text: String(text || '').trim(),
     });
     if (!result?.comment) {
-      throw new Error(parseErrorMessage(new Error('Resposta invalida ao comentar.')));
+      throw new Error(parseErrorMessage(new Error('Resposta inválida ao comentar.')));
     }
     return this.mapComment(result.comment as Record<string, unknown>);
   }

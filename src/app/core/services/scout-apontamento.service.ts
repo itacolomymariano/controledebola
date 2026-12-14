@@ -53,7 +53,7 @@ export class ScoutApontamentoService {
     } catch (error: unknown) {
       if (isInvalidCloudFunctionError(error)) {
         throw new Error(
-          'Nao foi possivel salvar o apontamento. Publique o Cloud Code atualizado no Back4App.'
+          'Não foi possível salvar o apontamento. Publique o Cloud Code atualizado no Back4App.'
         );
       }
       throw new Error(parseErrorMessage(error));
@@ -91,7 +91,7 @@ export class ScoutApontamentoService {
     } catch (error: unknown) {
       if (isInvalidCloudFunctionError(error)) {
         throw new Error(
-          'Nao foi possivel atribuir o atleta. Publique o Cloud Code atualizado no Back4App.'
+          'Não foi possível atribuir o atleta. Publique o Cloud Code atualizado no Back4App.'
         );
       }
       throw new Error(parseErrorMessage(error));

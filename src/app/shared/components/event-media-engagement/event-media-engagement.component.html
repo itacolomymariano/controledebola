@@ -6,7 +6,7 @@
   <div class="media-engagement">
     <p class="media-engagement__views">
       {{ engagement.viewCount }} visualizacao{{ engagement.viewCount === 1 ? '' : 's' }}
-      <ion-note color="medium">(1 por usuario)</ion-note>
+      <ion-note color="medium">(1 por usuário)</ion-note>
     </p>
 
     <div class="media-engagement__reactions">
@@ -46,12 +46,12 @@
       Mantenha a disciplina: sem palavroes ou baixo calao.
     </ion-note>
     <ion-button expand="block" fill="outline" [disabled]="saving" (click)="saveComment()">
-      Enviar comentario
+      Enviar comentário
     </ion-button>
 
     @if (topLevelComments.length) {
       <div class="media-engagement__comments">
-        <h3>Comentarios</h3>
+        <h3>Comentários</h3>
         @for (comment of topLevelComments; track comment.objectId) {
           <article class="media-comment">
             <div class="media-comment__header">

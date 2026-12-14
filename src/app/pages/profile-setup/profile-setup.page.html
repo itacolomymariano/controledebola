@@ -38,7 +38,52 @@
       </app-playful-card>
     }
 
-    @if (!loading && wizardPath === 'athlete') {
+    @if (!loading && setupPhase === 'pick') {
+      <app-playful-card tone="surface" class="ion-margin-bottom">
+        <div class="setup-hero">
+          <ion-icon name="star-outline"></ion-icon>
+          @if (pickList === 'others') {
+            <h2>{{ 'profileSetup.otherPickTitle' | t }}</h2>
+            <p>{{ 'profileSetup.otherPickLead' | t }}</p>
+          } @else {
+            <h2>{{ 'profileSetup.pickTitle' | t }}</h2>
+            <p>{{ 'profileSetup.pickLead' | t }}</p>
+          }
+        </div>
+      </app-playful-card>
+
+      <app-playful-grid>
+        @for (role of visibleRoles; track role) {
+          <app-playful-card
+            [tone]="rolePlayfulTone($index)"
+            [interactive]="true"
+            [class.setup-role-card-selected]="selectedRole === role"
+            (activate)="selectRole(role)"
+          >
+            <h2 class="setup-role-card-title">{{ roleCardLabel(role) }}</h2>
+          </app-playful-card>
+        }
+        @if (pickList === 'featured') {
+          <app-playful-card tone="users" [interactive]="true" (activate)="showOtherRoles()">
+            <h2 class="setup-role-card-title">{{ 'profileSetup.pickOthers' | t }}</h2>
+          </app-playful-card>
+        }
+      </app-playful-grid>
+
+      <div class="setup-wizard-actions ion-margin-top">
+        @if (pickList === 'others') {
+          <ion-button expand="block" fill="clear" (click)="backToFeaturedPick()">
+            {{ 'profileSetup.back' | t }}
+          </ion-button>
+        }
+        <ion-button expand="block" [disabled]="!selectedRole" (click)="continueFromPick()">
+          {{ 'profileSetup.continue' | t }}
+        </ion-button>
+        <ion-button expand="block" fill="clear" (click)="skip()">{{ 'profileSetup.completeLater' | t }}</ion-button>
+      </div>
+    }
+
+    @if (!loading && setupPhase === 'athlete') {
       <form [formGroup]="athleteForm" (ngSubmit)="goWizardNext()">
         <app-playful-card tone="muted">
           <ion-list lines="full" class="playful-transparent-list">
@@ -51,11 +96,9 @@
               isLastWizardStep ? ('profileSetup.saveContinue' | t) : ('profileSetup.continue' | t)
             }}
           </ion-button>
-          @if (!isFirstWizardStep) {
-            <ion-button expand="block" fill="outline" type="button" (click)="goWizardBack()">
-              {{ 'profileSetup.back' | t }}
-            </ion-button>
-          }
+          <ion-button expand="block" fill="outline" type="button" (click)="goWizardBack()">
+            {{ 'profileSetup.back' | t }}
+          </ion-button>
           <ion-button expand="block" fill="clear" type="button" (click)="skip()">
             {{ 'profileSetup.completeLater' | t }}
           </ion-button>
@@ -63,37 +106,7 @@
       </form>
     }
 
-    @if (!loading && wizardPath === 'other' && otherStep === 'pick') {
-      <app-playful-card tone="surface" class="ion-margin-bottom">
-        <div class="setup-hero">
-          <ion-icon name="star-outline"></ion-icon>
-          <h2>{{ 'profileSetup.otherPickTitle' | t }}</h2>
-          <p>{{ 'profileSetup.otherPickLead' | t }}</p>
-        </div>
-      </app-playful-card>
-
-      <app-playful-grid>
-        @for (role of otherRoles; track role.value) {
-          <app-playful-card
-            [tone]="rolePlayfulTone($index)"
-            [interactive]="true"
-            [class.setup-role-card-selected]="selectedRole === role.value"
-            (activate)="selectRole(role.value)"
-          >
-            <h2 class="setup-role-card-title">{{ role.label }}</h2>
-          </app-playful-card>
-        }
-      </app-playful-grid>
-
-      <div class="setup-wizard-actions ion-margin-top">
-        <ion-button expand="block" [disabled]="!selectedRole" (click)="continueOtherProfile()">
-          {{ 'profileSetup.continue' | t }}
-        </ion-button>
-        <ion-button expand="block" fill="clear" (click)="skip()">{{ 'profileSetup.completeLater' | t }}</ion-button>
-      </div>
-    }
-
-    @if (!loading && wizardPath === 'other' && otherStep === 'form' && isProfessionalSelected) {
+    @if (!loading && setupPhase === 'pro' && isProfessionalSelected) {
       <form [formGroup]="otherForm" (ngSubmit)="goWizardNext()">
         <app-playful-card tone="muted">
           <div class="role-profile-form-stack">
@@ -120,7 +133,7 @@
       </form>
     }
 
-    @if (!loading && wizardPath === 'other' && otherStep === 'fan') {
+    @if (!loading && setupPhase === 'fan') {
       <form [formGroup]="fanForm" (ngSubmit)="goWizardNext()">
         <app-playful-card tone="muted">
           <ion-list lines="full" class="playful-transparent-list">
@@ -188,6 +201,26 @@
           </ion-button>
         </div>
       </form>
+    }
+
+    @if (!loading && setupPhase === 'organizer') {
+      <app-playful-card tone="surface">
+        <div class="setup-hero">
+          <h2>{{ 'profileSetup.organizerTitle' | t }}</h2>
+          <p>{{ 'profileSetup.organizerLead' | t }}</p>
+        </div>
+        <div class="setup-wizard-actions ion-margin-top">
+          <ion-button expand="block" (click)="navigateOrganizerPelada()">
+            {{ 'profileSetup.organizerPelada' | t }}
+          </ion-button>
+          <ion-button expand="block" (click)="navigateOrganizerTeam()">
+            {{ 'profileSetup.organizerTeam' | t }}
+          </ion-button>
+          <ion-button expand="block" fill="outline" (click)="navigateOrganizerNo()">
+            {{ 'profileSetup.organizerNo' | t }}
+          </ion-button>
+        </div>
+      </app-playful-card>
     }
   </app-playful-page>
 </ion-content>

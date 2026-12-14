@@ -96,14 +96,16 @@ CFBundleVersion = versionCode em .app-release-state.json na main (após push) + 
 | **2026-11-12** | **1.0.14** | 357 (CI) | Trilha **1.0.14 fechada** (90062/90186) | Validacao altool falhou; nao subiu |
 | **2026-11-12** | **1.0.15** | **356** (repo) → **357** (CI) | Enviado | — |
 | **2026-11-25** | **1.0.17** | **419** | Trilha **1.0.17 fechada** | Nao enviar mais IPA `1.0.17` |
-| **2026-12-03** | **1.0.18** | **425** (repo) → **426** (CI) | **Proximo `release-ipa` apos push** | AAB Play **425** / `2026.12.03.0425` |
+| **2026-12-03** | **1.0.18** | **425** (repo) → **426** (CI) | Trilha **1.0.18 fechada** | AAB Play **425** / `2026.12.03.0425`. Nao enviar mais IPA `1.0.18` |
+| **2026-12-14** | **1.0.19** | **446** (repo) → **447** (CI) | **Proximo `release-ipa` apos push** | AAB Play **446** / `2026.12.14.0446`. Aviso **90725** (SDK 26) nao bloqueia; iOS 27 SDK so a partir de abril/2027 |
 
 ### Próximo build iOS (agents: leia antes de bump)
 
-- **Marketing no repo:** `1.0.18` (`package.json`)
-- **Trilha 1.0.17:** fechada — nao enviar mais IPAs `1.0.17`
-- **`versionCode` commitado na main:** **425** — CI gera IPA **426** (`npm run build` soma +1 no runner)
-- **Android Play:** AAB `versionCode` **425**, label `2026.12.03.0425` (maior que **418**)
+- **Marketing no repo:** `1.0.19` (`package.json`)
+- **Trilha 1.0.18:** fechada — nao enviar mais IPAs `1.0.18`
+- **`versionCode` commitado na main:** **446** — CI gera IPA **447** (`npm run build` soma +1 no runner)
+- **Android Play:** AAB `versionCode` **446**, label `2026.12.14.0446` (maior que **425**)
+- **Aviso Apple 90725:** o runner `macos-26` ainda gera com iOS 26 SDK. A exigencia do iOS 27 SDK / Xcode 27 comeca em abril de 2027 e nao impede este upload.
 - **Se 90062/90186 de novo:** bump **só** `package.json` patch, push, novo workflow
 
 ---

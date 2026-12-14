@@ -340,7 +340,7 @@ export class ConfrontoCreatePage {
   async submit(): Promise<void> {
     if (this.submitting) return;
     if (!this.challengeId) {
-      await this.showError(this.challengeBlockedMessage || 'Desafio aceito obrigatorio.');
+      await this.showError(this.challengeBlockedMessage || 'Desafio aceito obrigatório.');
       return;
     }
     const homeTeamId = this.homePick?.id || this.myTeam?.objectId || '';

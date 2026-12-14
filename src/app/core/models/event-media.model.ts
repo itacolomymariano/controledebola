@@ -102,11 +102,11 @@ export interface EventMediaTopItem {
 }
 
 export const EVENT_MEDIA_CATEGORY_LABELS: Record<EventMediaCategory, string> = {
-  radio_narration: 'Narracao de gol',
-  radio_interview: 'Entrevista (radio)',
+  radio_narration: 'Narração de gol',
+  radio_interview: 'Entrevista (rádio)',
   journal_reportage: 'Reportagem',
   journal_interview: 'Entrevista (jornal)',
-  highlight_video: 'Video de melhores momentos',
+  highlight_video: 'Vídeo de melhores momentos',
 };
 
 export const EVENT_MEDIA_SCORE_OPTIONS = Array.from({ length: 11 }, (_, index) => index);

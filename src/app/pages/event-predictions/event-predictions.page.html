@@ -20,17 +20,17 @@
 
   @if (!loading && event) {
     <h1>{{ event.name }}</h1>
-    <p>Faca seus palpites antes do inicio do evento.</p>
+    <p>Faça seus palpites antes do início do evento.</p>
 
     @if (closed) {
       <ion-note color="warning">
-        O evento ja comecou. Palpites nao podem mais ser alterados.
+        O evento já começou. Palpites não podem mais ser alterados.
       </ion-note>
     }
 
     @if (athletes.length === 0) {
       <ion-note color="medium">
-        Ainda nao ha atletas inscritos neste evento para basear os palpites.
+        Ainda não há atletas inscritos neste evento para basear os palpites.
       </ion-note>
     }
 
@@ -44,7 +44,7 @@
         </ion-list-header>
         @if (athletes.length === 0) {
           <ion-note color="medium" class="ion-padding-horizontal">
-            Nenhum atleta confirmado disponivel para este palpite.
+            Nenhum atleta confirmado disponível para este palpite.
           </ion-note>
         } @else {
           <app-scout-athlete-strip
@@ -64,11 +64,11 @@
         }
 
         <ion-list-header>
-          <ion-label>Qual goleiro sera menos vazado?</ion-label>
+          <ion-label>Qual goleiro será menos vazado?</ion-label>
         </ion-list-header>
         @if (goalkeepers.length === 0) {
           <ion-note color="medium" class="ion-padding-horizontal">
-            Nenhum goleiro inscrito com posicao principal cadastrada.
+            Nenhum goleiro inscrito com posição principal cadastrada.
           </ion-note>
         } @else {
           <app-scout-athlete-strip
@@ -79,7 +79,7 @@
           ></app-scout-athlete-strip>
           @if (!closed && selectedKeeperUserId()) {
             <ion-button fill="clear" size="small" (click)="clearKeeperSelection()">
-              Limpar selecao
+              Limpar seleção
             </ion-button>
           }
         }

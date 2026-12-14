@@ -21,7 +21,7 @@ export const ATHLETE_PERSONAL_STATS_CONFLICT_OPTIONS: Array<{
   label: string;
 }> = [
   { value: 'personal_scout', label: 'Personal scout' },
-  { value: 'referee', label: 'Juiz / Arbitro' },
+  { value: 'referee', label: 'Juiz / Árbitro' },
   { value: 'event_scout', label: 'Scout do evento' },
 ];
 
@@ -123,13 +123,13 @@ export const SCOUT_GOAL_TYPE_FIELDS: ScoutStatField[] = [
 ];
 
 export const SCOUT_GOAL_METHOD_OPTIONS: Array<{ field: ScoutStatField; label: string }> = [
-  { field: 'goalsHeader', label: 'De cabeca' },
+  { field: 'goalsHeader', label: 'De cabeça' },
   { field: 'goalsFreeKick', label: 'De falta' },
   { field: 'goalsRightFoot', label: 'De pe direito' },
   { field: 'goalsLeftFoot', label: 'De pe esquerdo' },
   { field: 'goalsOlympic', label: 'Gol olimpico' },
   { field: 'goalsCrazy', label: 'Gol maluco' },
-  { field: 'goalsPenalty', label: 'Gol de penalti' },
+  { field: 'goalsPenalty', label: 'Gol de pênalti' },
 ];
 
 export const PENALTY_STAT_FIELDS: ScoutStatField[] = ['penaltiesCommitted', 'penaltiesSuffered'];
@@ -181,10 +181,10 @@ export const SCOUT_STAT_LABELS: Record<ScoutStatField, string> = {
   shotsOnTarget: 'Finalizacao alvo',
   foulsCommitted: 'Faltas cometidas (total)',
   foulsCommittedGame: 'Falta cometida de jogo',
-  foulsCommittedPenalty: 'Falta cometida de penalti',
+  foulsCommittedPenalty: 'Falta cometida de pênalti',
   foulsSuffered: 'Faltas sofridas (total)',
   foulsSufferedGame: 'Falta sofrida de jogo',
-  foulsSufferedPenalty: 'Falta sofrida de penalti',
+  foulsSufferedPenalty: 'Falta sofrida de pênalti',
   goals: 'Gol a favor',
   ownGoals: 'Gol contra',
   assists: 'Assistencia',
@@ -192,25 +192,25 @@ export const SCOUT_STAT_LABELS: Record<ScoutStatField, string> = {
   passesMissed: 'Passe errado',
   yellowCards: 'Amarelo',
   redCards: 'Vermelho',
-  goalsHeader: 'Gol de cabeca',
+  goalsHeader: 'Gol de cabeça',
   goalsFreeKick: 'Gol de falta',
   goalsRightFoot: 'Gol pe direito',
   goalsLeftFoot: 'Gol pe esquerdo',
   goalsOlympic: 'Gol olimpico',
   goalsCrazy: 'Gol maluco',
-  goalsPenalty: 'Gol de penalti',
-  penaltiesCommitted: 'Penalti cometido',
-  penaltiesSuffered: 'Penalti sofrido',
+  goalsPenalty: 'Gol de pênalti',
+  penaltiesCommitted: 'Pênalti cometido',
+  penaltiesSuffered: 'Pênalti sofrido',
   saves: 'Defesas (total)',
-  savesPenalty: 'Defesa de penalti',
+  savesPenalty: 'Defesa de pênalti',
   savesFreeKick: 'Defesa de falta',
   savesOpenPlay: 'Defesa de jogo corrido',
   goalsConceded: 'Gols sofridos (total)',
-  goalsConcededPenalty: 'Gol sofrido de penalti',
+  goalsConcededPenalty: 'Gol sofrido de pênalti',
   goalsConcededFreeKick: 'Gol sofrido de falta',
   goalsConcededOpenPlay: 'Gol sofrido de jogo corrido',
-  gkAssistsHand: 'Assistencia com a mao',
-  gkAssistsFeet: 'Assistencia com os pes',
+  gkAssistsHand: 'Assistência com a mao',
+  gkAssistsFeet: 'Assistência com os pes',
 };
 
 export const SCOUT_STAT_GROUPS: Array<{ title: string; fields: ScoutStatField[] }> = [
@@ -283,10 +283,10 @@ export const REFEREE_SUMULA_STAT_LABELS: Record<RefereeSumulaStatField, string> 
   goals: 'Gol',
   goalsConceded: 'Gols sofridos',
   foulsCommitted: 'Falta',
-  yellowCards: 'Cartao amarelo',
-  redCards: 'Cartao vermelho',
-  penaltiesCommitted: 'Penalti cometido',
-  penaltiesSuffered: 'Penalti sofrido',
+  yellowCards: 'Cartão amarelo',
+  redCards: 'Cartão vermelho',
+  penaltiesCommitted: 'Pênalti cometido',
+  penaltiesSuffered: 'Pênalti sofrido',
 };
 
 export function emptyAthletePerformanceStats(): AthletePerformanceStats {

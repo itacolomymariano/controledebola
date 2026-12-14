@@ -1,6 +1,6 @@
 # Datas de nascimento / fundacao — regra anti-regressao
 
-**Ultima atualizacao:** 2026-07-22
+**Ultima atualizacao:** 2026-12-09
 
 ## Regra obrigatoria
 
@@ -22,7 +22,7 @@ Use sempre:
 | Utilitarios | `src/app/core/utils/birth-date.util.ts` |
 | Declaracao | `SharedModule` |
 
-O picker expoe **Dia / Mes / Ano** (`ion-select`), com action-sheet no mobile.
+O picker expoe **Dia / Mes / Ano** (`ion-select`), com action-sheet no mobile. Os tres selects ficam na mesma linha (dia, mes, ano); o mes mostra o numero **1–12**, nao o nome por extenso.
 
 ## Valor do FormControl
 

@@ -64,6 +64,7 @@ import { PlayfulPageComponent } from './components/playful-page/playful-page.com
 import { PlayfulCardComponent } from './components/playful-card/playful-card.component';
 import { PlayfulGridComponent } from './components/playful-grid/playful-grid.component';
 import { ImageLightboxComponent } from './components/image-lightbox/image-lightbox.component';
+import { PasswordPromptModalComponent } from './components/password-prompt-modal/password-prompt-modal.component';
 import { FormWizardComponent } from './components/form-wizard/form-wizard.component';
 import { PlayedTeamListComponent } from './components/played-team-list/played-team-list.component';
 import { PhotoGalleryComponent } from './components/photo-gallery/photo-gallery.component';
@@ -131,6 +132,7 @@ import { LocaleRefreshDirective } from './directives/locale-refresh.directive';
     PlayfulCardComponent,
     PlayfulGridComponent,
     ImageLightboxComponent,
+    PasswordPromptModalComponent,
     FormWizardComponent,
     PlayedTeamListComponent,
     PhotoGalleryComponent,
@@ -199,6 +201,7 @@ import { LocaleRefreshDirective } from './directives/locale-refresh.directive';
     PlayfulCardComponent,
     PlayfulGridComponent,
     ImageLightboxComponent,
+    PasswordPromptModalComponent,
     FormWizardComponent,
     PlayedTeamListComponent,
     PhotoGalleryComponent,

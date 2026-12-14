@@ -1041,7 +1041,7 @@ export class RefereeInvitationService {
       date: new Date(),
       type: 'out',
       amount,
-      description: `Saida - Pagamento ${hireableRoleLabel(role as HireableRole)} - ${eventName} - ${inviteeName}`,
+      description: `Saída - Pagamento ${hireableRoleLabel(role as HireableRole)} - ${eventName} - ${inviteeName}`,
       refereeInvitationId: invitationObj.id,
     });
 

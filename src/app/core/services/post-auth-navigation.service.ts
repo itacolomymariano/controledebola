@@ -45,9 +45,6 @@ export class PostAuthNavigationService {
     }
 
     if (await this.shouldNavigateToProfileSetup()) {
-      if (!(await this.storage.getWizardPath())) {
-        await this.storage.setWizardPath('athlete');
-      }
       await this.router.navigateByUrl('/profile-setup', { replaceUrl: true });
       return;
     }

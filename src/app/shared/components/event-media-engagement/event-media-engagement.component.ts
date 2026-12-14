@@ -94,7 +94,7 @@ export class EventMediaEngagementComponent implements OnChanges {
       this.replyingTo = null;
     } catch (error: unknown) {
       await this.showError(
-        this.eventMediaService.errorMessage(error, 'Nao foi possivel carregar interacoes.')
+        this.eventMediaService.errorMessage(error, 'Não foi possível carregar interações.')
       );
     } finally {
       this.loading = false;
@@ -115,7 +115,7 @@ export class EventMediaEngagementComponent implements OnChanges {
       this.engagement = { ...this.engagement, reactions };
     } catch (error: unknown) {
       await this.showError(
-        this.eventMediaService.errorMessage(error, 'Nao foi possivel registrar a reacao.')
+        this.eventMediaService.errorMessage(error, 'Não foi possível registrar a reação.')
       );
     } finally {
       this.saving = false;
@@ -145,7 +145,7 @@ export class EventMediaEngagementComponent implements OnChanges {
       };
     } catch (error: unknown) {
       await this.showError(
-        this.eventMediaService.errorMessage(error, 'Nao foi possivel registrar a reacao.')
+        this.eventMediaService.errorMessage(error, 'Não foi possível registrar a reação.')
       );
     } finally {
       this.saving = false;
@@ -167,7 +167,7 @@ export class EventMediaEngagementComponent implements OnChanges {
     if (!this.eventId || !this.category || this.saving) return;
     const text = this.commentDraft.trim();
     if (!text) {
-      await this.showError('Escreva um comentario breve.');
+      await this.showError('Escreva um comentário breve.');
       return;
     }
     const disciplineError = commentDisciplineViolation(text);
@@ -193,7 +193,7 @@ export class EventMediaEngagementComponent implements OnChanges {
       this.replyingTo = null;
     } catch (error: unknown) {
       await this.showError(
-        this.eventMediaService.errorMessage(error, 'Nao foi possivel salvar o comentario.')
+        this.eventMediaService.errorMessage(error, 'Não foi possível salvar o comentário.')
       );
     } finally {
       this.saving = false;

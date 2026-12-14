@@ -356,10 +356,10 @@ async function notifyProfilePresentationDecision(registration, event, peladaId, 
 
   const eventName = (event && event.get && event.get('name')) || 'evento';
   const approved = decision === 'approved';
-  const title = approved ? 'Participacao aprovada' : 'Participacao recusada';
+  const title = approved ? 'Participação aprovada' : 'Participação recusada';
   const alert = approved
-    ? `Sua participacao no evento "${eventName}" foi aprovada.`
-    : `Sua solicitacao no evento "${eventName}" foi recusada.`;
+    ? `Sua participação no evento "${eventName}" foi aprovada.`
+    : `Sua solicitação no evento "${eventName}" foi recusada.`;
 
   await sendPushToUser(participantUserId, {
     title,

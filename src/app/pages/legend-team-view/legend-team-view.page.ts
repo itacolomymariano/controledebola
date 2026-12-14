@@ -187,17 +187,17 @@ export class LegendTeamViewPage {
     this.cdr.markForCheck();
     try {
       if (!id.trim()) {
-        this.errorMessage = 'Time lenda nao encontrado.';
+        this.errorMessage = 'Time lenda não encontrado.';
         return;
       }
       this.team = await this.legendService.getTeam(id);
       if (!this.team) {
-        this.errorMessage = 'Time lenda nao encontrado.';
+        this.errorMessage = 'Time lenda não encontrado.';
         return;
       }
       await this.refreshJoinState(id);
     } catch {
-      this.errorMessage = 'Nao foi possivel carregar o perfil do time lenda.';
+      this.errorMessage = 'Não foi possível carregar o perfil do time lenda.';
     } finally {
       this.loading = false;
       this.cdr.markForCheck();

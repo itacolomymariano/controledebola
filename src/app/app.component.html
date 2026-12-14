@@ -79,6 +79,12 @@
             (ionChange)="onPushNotificationsToggle($event)"
           ></ion-toggle>
         </ion-item>
+        @if (loggedIn) {
+          <ion-item button detail="false" color="danger" (click)="deleteAccountFromMenu()">
+            <ion-icon name="trash-outline" slot="start"></ion-icon>
+            <ion-label>{{ 'profile.deleteAccount' | t }}</ion-label>
+          </ion-item>
+        }
         <ion-item button detail="false" color="danger" (click)="logoutFromMenu()">
           <ion-icon name="log-out-outline" slot="start"></ion-icon>
           <ion-label>{{ 'menu.logout' | t }}</ion-label>

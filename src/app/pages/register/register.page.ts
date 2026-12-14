@@ -2,7 +2,7 @@
 import { AbstractControl, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AlertController, LoadingController } from '@ionic/angular';
-import { emptyAddress } from '../../core/models/address.model';
+import { Address, emptyAddress, isAddressComplete } from '../../core/models/address.model';
 import { MIN_PASSWORD_LENGTH } from '../../core/constants/auth.constants';
 import { formatAppReleaseFullLabel } from '../../core/constants/app-release-display.util';
 import { Subscription, merge } from 'rxjs';
@@ -63,6 +63,16 @@ function cpfValidator(control: AbstractControl): ValidationErrors | null {
 
 const LOCAL_SIGNUP_CHALLENGE_ID = 'local';
 const SIGNUP_MIN_DURATION_MS = 8000;
+/** Server SignupChallenge TTL is 10 min (`cloud/source/04-auth-signup.js`). Refresh earlier for clock skew. */
+const SIGNUP_CHALLENGE_REFRESH_AFTER_MS = 8 * 60 * 1000;
+const STALE_SIGNUP_CHALLENGE_MESSAGES = new Set([
+  'Verificacao de cadastro expirada.',
+  'Verificacao de cadastro ja utilizada.',
+]);
+
+function isStaleSignupChallengeError(message: string): boolean {
+  return STALE_SIGNUP_CHALLENGE_MESSAGES.has(message.trim());
+}
 
 @Component({
   selector: 'app-register',
@@ -83,7 +93,9 @@ export class RegisterPage implements OnInit, OnDestroy {
   showConfirmPassword = false;
   signupChallengeQuestion = '';
 
+  private confirmedAddress: Address | null = null;
   private signupStartedAt = new Date();
+  private signupChallengeIssuedAt: number | null = null;
   private localSignupChallengeAnswer: number | null = null;
   private formSub?: Subscription;
   private draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -191,9 +203,15 @@ export class RegisterPage implements OnInit, OnDestroy {
       return;
     }
     this.addressForm?.resetIncompleteHint();
+    if (this.currentStep === 'location') {
+      this.rememberAddress(this.form.get('address')?.value);
+    }
     if (this.currentStepIndex < this.wizardSteps.length - 1) {
       this.currentStepIndex += 1;
       void this.persistRegisterDraft();
+      if (this.currentStep === 'verify') {
+        void this.refreshSignupChallengeIfStale();
+      }
       this.cdr.markForCheck();
     }
   }
@@ -229,7 +247,11 @@ export class RegisterPage implements OnInit, OnDestroy {
     }
     if (step === 'location') {
       const birth = this.form.get('birthDate');
-      return !!birth?.valid && !!String(birth?.value || '').trim() && this.form.get('address')!.valid;
+      return (
+        !!birth?.valid &&
+        !!String(birth?.value || '').trim() &&
+        isAddressComplete(this.form.get('address')?.value)
+      );
     }
     if (step === 'photo') {
       return !!this.pendingAvatarFile;
@@ -256,6 +278,7 @@ export class RegisterPage implements OnInit, OnDestroy {
       },
       { emitEvent: false }
     );
+    this.rememberAddress(draft.address);
 
     if (
       typeof draft.wizardStepIndex === 'number' &&
@@ -263,6 +286,9 @@ export class RegisterPage implements OnInit, OnDestroy {
       draft.wizardStepIndex < this.wizardSteps.length
     ) {
       this.currentStepIndex = draft.wizardStepIndex;
+    }
+    if (this.currentStep === 'verify') {
+      void this.refreshSignupChallengeIfStale();
     }
     this.refreshSubmitState();
     this.cdr.markForCheck();
@@ -284,24 +310,25 @@ export class RegisterPage implements OnInit, OnDestroy {
       cpf: v.cpf ?? '',
       phone: v.phone ?? '',
       birthDate: v.birthDate ?? '',
-      address: v.address ?? emptyAddress(),
+      address: this.addressForSubmit(v.address) ?? v.address ?? emptyAddress(),
       wizardStepIndex: this.currentStepIndex,
     });
   }
 
-  private async tryUpgradeSignupChallenge(): Promise<void> {
-    if (String(this.form.get('signupCaptchaAnswer')?.value ?? '').trim()) {
-      return;
+  private async tryUpgradeSignupChallenge(force = false): Promise<boolean> {
+    if (!force && String(this.form.get('signupCaptchaAnswer')?.value ?? '').trim()) {
+      return false;
     }
 
     try {
       const result = await Parse.Cloud.run('prepareSignupChallenge');
       const challengeId = String(result?.challengeId || '');
       const question = String(result?.question || '');
-      if (!challengeId || !question) {
-        return;
+      if (!challengeId || !question || challengeId === LOCAL_SIGNUP_CHALLENGE_ID) {
+        return false;
       }
       this.signupChallengeQuestion = question;
+      this.signupChallengeIssuedAt = Date.now();
       this.localSignupChallengeAnswer = null;
       this.form.patchValue({
         signupChallengeId: challengeId,
@@ -309,9 +336,21 @@ export class RegisterPage implements OnInit, OnDestroy {
       });
       this.refreshSubmitState();
       this.cdr.markForCheck();
+      return true;
     } catch {
       // Mantém o desafio local já carregado na abertura da tela.
+      return false;
     }
+  }
+
+  /** Cloud challenges expire after 10 min. A local fallback has no server TTL. */
+  private async refreshSignupChallengeIfStale(): Promise<void> {
+    if (this.currentStep !== 'verify') return;
+    const challengeId = String(this.form.get('signupChallengeId')?.value || '').trim();
+    if (!challengeId || challengeId === LOCAL_SIGNUP_CHALLENGE_ID) return;
+    if (this.signupChallengeIssuedAt == null) return;
+    if (Date.now() - this.signupChallengeIssuedAt < SIGNUP_CHALLENGE_REFRESH_AFTER_MS) return;
+    await this.tryUpgradeSignupChallenge(true);
   }
 
   private loadLocalSignupChallenge(): void {
@@ -354,8 +393,37 @@ export class RegisterPage implements OnInit, OnDestroy {
   }
 
   onAddressChanged(): void {
+    this.rememberAddress(this.form.get('address')?.value);
     this.form.get('address')?.updateValueAndValidity({ emitEvent: true });
     this.refreshSubmitState();
+  }
+
+  private rememberAddress(address: Address | null | undefined): void {
+    if (!address || !isAddressComplete(address)) return;
+    this.confirmedAddress = {
+      street: address.street,
+      neighborhood: address.neighborhood,
+      city: address.city,
+      state: address.state,
+      zipCode: address.zipCode,
+      latitude: address.latitude,
+      longitude: address.longitude,
+    };
+  }
+
+  private addressForSubmit(address: Address | null | undefined): Address | null {
+    if (address && isAddressComplete(address)) {
+      return {
+        street: address.street,
+        neighborhood: address.neighborhood,
+        city: address.city,
+        state: address.state,
+        zipCode: address.zipCode,
+        latitude: address.latitude,
+        longitude: address.longitude,
+      };
+    }
+    return this.confirmedAddress;
   }
 
   async goLogin(): Promise<void> {
@@ -369,9 +437,9 @@ export class RegisterPage implements OnInit, OnDestroy {
       this.cdr.markForCheck();
       return;
     }
-    const wizardPath = await this.storage.getWizardPath();
-    if (wizardPath) {
-      void this.router.navigate(['/onboarding'], { queryParams: { step: 'participation' } });
+    const onboardingDone = await this.storage.isOnboardingComplete();
+    if (!onboardingDone) {
+      void this.router.navigate(['/onboarding'], { queryParams: { step: 'about' } });
       return;
     }
     void this.router.navigateByUrl('/login');
@@ -405,6 +473,11 @@ export class RegisterPage implements OnInit, OnDestroy {
     }
 
     const v = this.form.getRawValue();
+    const address = this.addressForSubmit(v.address);
+    if (!isAddressComplete(address)) {
+      await this.showError(this.i18n.t('register.addressSubmitError'));
+      return;
+    }
     const birthIso = parseBirthDateIso(String(v.birthDate || ''));
     if (!birthIso) {
       await this.showError(this.i18n.t('register.birthDateIncomplete'));
@@ -422,7 +495,7 @@ export class RegisterPage implements OnInit, OnDestroy {
         cpf: normalizeCpfDigits(String(v.cpf || '')),
         phone: v.phone || undefined,
         password: v.password!,
-        address: v.address!,
+        address: address!,
         birthDate: birthIso,
         signupChallengeId: v.signupChallengeId || undefined,
         signupCaptchaAnswer: v.signupCaptchaAnswer ? Number(v.signupCaptchaAnswer) : undefined,
@@ -440,7 +513,15 @@ export class RegisterPage implements OnInit, OnDestroy {
       await this.offerBiometric();
       await this.postAuthNav.navigateAfterAuth();
     } catch (error: unknown) {
-      await this.showError(parseErrorMessage(error));
+      const message = parseErrorMessage(error);
+      if (isStaleSignupChallengeError(message)) {
+        const refreshed = await this.tryUpgradeSignupChallenge(true);
+        if (refreshed) {
+          await this.showError(this.i18n.t('register.captchaExpired'));
+          return;
+        }
+      }
+      await this.showError(message);
     } finally {
       await loading.dismiss();
     }

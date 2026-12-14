@@ -69,7 +69,7 @@ export class EventPerformanceService {
 
   async upsert(payload: CreateEventPerformancePayload): Promise<EventPerformance> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const eventQuery = new Parse.Query('Event');
     eventQuery.include(['admin', 'pelada']);

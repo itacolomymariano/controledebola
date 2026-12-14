@@ -66,7 +66,7 @@ async function loadImageBitmap(file: File): Promise<ImageBitmap> {
   canvas.height = image.naturalHeight || 1;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Nao foi possivel processar a imagem.');
+    throw new Error('Não foi possível processar a imagem.');
   }
   ctx.drawImage(image, 0, 0);
   if ('createImageBitmap' in window) {
@@ -84,7 +84,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('Nao foi possivel ler a imagem.'));
+    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
     reader.readAsDataURL(file);
   });
 }
@@ -93,7 +93,7 @@ function loadHtmlImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('Nao foi possivel processar a imagem.'));
+    image.onerror = () => reject(new Error('Não foi possível processar a imagem.'));
     image.src = src;
   });
 }

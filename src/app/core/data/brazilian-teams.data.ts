@@ -24,7 +24,7 @@ const SERIE_A_2026 = [
   'Red Bull Bragantino',
   'Bahia',
   'Coritiba',
-  'Sao Paulo',
+  'São Paulo',
   'Atletico Mineiro',
   'Corinthians',
   'Cruzeiro',
@@ -41,7 +41,7 @@ const SERIE_A_2026 = [
 
 const SERIE_B_2026 = [
   'Vila Nova',
-  'Sao Bernardo',
+  'São Bernardo',
   'Sport',
   'Fortaleza',
   'Novorizontino',
@@ -88,7 +88,7 @@ const SERIE_C_2026 = [
 const SERIE_D_2026 = [
   'Manauara',
   'Nacional-AM',
-  'Sao Raimundo-RR',
+  'São Raimundo-RR',
   'Monte Roraima',
   'Manaus',
   'GAS',
@@ -139,7 +139,7 @@ const SERIE_D_2026 = [
   'Serra Branca',
   'Lagarto',
   'Retro',
-  'Decisao Goiana',
+  'Decisão Goiana',
   'CSA',
   'Juazeirense',
   'ASA',
@@ -173,13 +173,13 @@ const SERIE_D_2026 = [
   'Santa Catarina',
   'Cianorte',
   'FC Cascavel',
-  'Sao Luiz',
+  'São Luiz',
   'Joinville',
   'Guarany de Bage',
   'Blumenau',
   'Marcilio Dias',
-  'Sao Joseense',
-  'Sao Jose-RS',
+  'São Joseense',
+  'São Jose-RS',
   'Brasil de Pelotas',
   'Azuriz',
 ];
@@ -199,8 +199,8 @@ export const TEAMS_BY_SERIE = {
 };
 
 export const SERIE_LABELS: Record<BrazilianSerie, string> = {
-  A: 'Serie A',
-  B: 'Serie B',
-  C: 'Serie C',
-  D: 'Serie D',
+  A: 'Série A',
+  B: 'Série B',
+  C: 'Série C',
+  D: 'Série D',
 };

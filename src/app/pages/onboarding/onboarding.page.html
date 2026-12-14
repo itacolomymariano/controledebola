@@ -28,11 +28,11 @@
           <ion-icon name="football" class="wizard-icon"></ion-icon>
           <h1 class="wizard-title">Bem-vindo ao mundo da bola</h1>
           <p class="wizard-text">
-            Aqui voce organiza peladas, compete com alegria e celebra quem faz o futebol amador especial.
+            Aqui você organiza peladas, compete com alegria e celebra quem faz o futebol amador especial.
           </p>
         </div>
         <div class="wizard-actions">
-          <ion-button expand="block" size="large" (click)="goToAbout()">Vamos comecar</ion-button>
+          <ion-button expand="block" size="large" (click)="goToAbout()">Vamos começar</ion-button>
         </div>
       </app-playful-card>
     }
@@ -41,69 +41,16 @@
       <app-playful-card tone="muted">
         <div class="wizard-hero">
           <ion-icon name="person-circle-outline" class="wizard-icon"></ion-icon>
-          <h1 class="wizard-title">Vamos falar sobre voce</h1>
+          <h1 class="wizard-title">Vamos falar sobre você</h1>
           <p class="wizard-text">
-            Queremos conhecer como voce atua no futebol para personalizar sua experiencia desde o primeiro
+            Queremos conhecer como você atua no futebol para personalizar sua experiencia desde o primeiro
             minuto.
           </p>
         </div>
         <div class="wizard-actions">
-          <ion-button expand="block" size="large" (click)="goToParticipation()">Continuar</ion-button>
+          <ion-button expand="block" size="large" (click)="goToRegister()">Continuar</ion-button>
         </div>
       </app-playful-card>
-    }
-
-    @if (step === 'participation') {
-      <app-playful-card tone="surface" class="ion-margin-bottom">
-        <div class="wizard-hero">
-          <h1 class="wizard-title">Como voce participa no futebol amador?</h1>
-          <p class="wizard-text">Escolha a opcao que mais combina com voce.</p>
-        </div>
-      </app-playful-card>
-
-      <app-playful-grid>
-        <app-playful-card
-          tone="peladas"
-          [interactive]="true"
-          (activate)="chooseParticipation('pelada')"
-        >
-          <div class="choice-card-inner">
-            <ion-icon name="football-outline"></ion-icon>
-            <div>
-              <h2>{{ 'onboarding.participationPeladaTitle' | t }}</h2>
-              <p>Jogo com amigos em peladas e rachas.</p>
-            </div>
-          </div>
-        </app-playful-card>
-
-        <app-playful-card
-          tone="confrontos"
-          [interactive]="true"
-          (activate)="chooseParticipation('amateur_team')"
-        >
-          <div class="choice-card-inner">
-            <ion-icon name="people-outline"></ion-icon>
-            <div>
-              <h2>Jogo em time amador</h2>
-              <p>Tenho ou jogo em um time de futebol amador.</p>
-            </div>
-          </div>
-        </app-playful-card>
-
-        <app-playful-card
-          tone="users"
-          [interactive]="true"
-          (activate)="chooseParticipation('other')"
-        >
-          <div class="choice-card-inner">
-            <ion-icon name="star-outline"></ion-icon>
-            <div>
-              <h2>Participo de outras formas</h2>
-              <p>Juiz, scout, narrador, jornalista e outros perfis do futebol.</p>
-            </div>
-          </div>
-        </app-playful-card>
-      </app-playful-grid>
     }
   </app-playful-page>
 </ion-content>

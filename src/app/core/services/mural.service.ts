@@ -1074,7 +1074,7 @@ export class MuralService {
   }): Promise<void> {
     const sessionUser = Parse.User.current();
     if (!sessionUser?.id) {
-      throw new Error('Sessao invalida. Faca login novamente.');
+      throw new Error('Sessão inválida. Faça login novamente.');
     }
 
     if (!payload.votes.length) {
@@ -1086,7 +1086,7 @@ export class MuralService {
         throw new Error('A nota deve ser entre 0 e 10.');
       }
       if (!vote.registrationId?.trim()) {
-        throw new Error('Inscricao invalida para votacao.');
+        throw new Error('Inscrição inválida para votação.');
       }
     }
 
@@ -1106,7 +1106,7 @@ export class MuralService {
       }
 
       throw new Error(
-        'Nao foi possivel registrar a votacao. Publique o Cloud Code mais recente no Back4App.'
+        'Não foi possível registrar a votação. Publique o Cloud Code mais recente no Back4App.'
       );
     }
   }
@@ -1121,7 +1121,7 @@ export class MuralService {
 
   async vote(payload: CreateMuralVotePayload): Promise<MuralVote> {
     throw new Error(
-      'Votos do mural so podem ser registrados via Cloud Code (cedula do evento).'
+      'Votos do mural só podem ser registrados via Cloud Code (cedula do evento).'
     );
   }
 
@@ -1391,20 +1391,17 @@ export class MuralService {
         topState: topStateRaw?.['uf']
           ? { uf: String(topStateRaw['uf']), count: Number(topStateRaw['count'] || 0) }
           : null,
-        topCity:
-          topCityRaw?.['city'] && topCityRaw?.['uf']
-            ? {
-                uf: String(topCityRaw['uf']),
-                city: String(topCityRaw['city']),
-                count: Number(topCityRaw['count'] || 0),
-              }
-            : null,
+        topCity: topCityRaw?.['city']
+          ? {
+              uf: String(topCityRaw['uf'] || ''),
+              city: String(topCityRaw['city']),
+              count: Number(topCityRaw['count'] || 0),
+            }
+          : null,
         topNeighborhood:
-          topNeighborhoodRaw?.['neighborhood'] &&
-          topNeighborhoodRaw?.['city'] &&
-          topNeighborhoodRaw?.['uf']
+          topNeighborhoodRaw?.['neighborhood'] && topNeighborhoodRaw?.['city']
             ? {
-                uf: String(topNeighborhoodRaw['uf']),
+                uf: String(topNeighborhoodRaw['uf'] || ''),
                 city: String(topNeighborhoodRaw['city']),
                 neighborhood: String(topNeighborhoodRaw['neighborhood']),
                 count: Number(topNeighborhoodRaw['count'] || 0),

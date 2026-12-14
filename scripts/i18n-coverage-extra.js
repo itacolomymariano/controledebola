@@ -85,7 +85,7 @@ module.exports = {
   'mural.app.support.gatekeeper': ['Top 10 — Porteiros', 'Top 10 — Gate staff', 'Top 10 — Porteros'],
   'mural.app.support.fan': ['Top 10 — Torcedores', 'Top 10 — Fans', 'Top 10 — Hinchas'],
   'mural.stats.participantsByLocation': [
-    'Participantes por localizacao',
+    'Participantes por localização',
     'Participants by location',
     'Participantes por ubicación',
   ],

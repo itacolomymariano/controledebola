@@ -170,7 +170,7 @@ export class AuthService {
 
   async updateAvatar(file: File): Promise<void> {
     const user = this.getCurrentUser();
-    if (!user) throw new Error('Faca login para alterar a foto de perfil.');
+    if (!user) throw new Error('Faça login para alterar a foto de perfil.');
 
     const avatar = await this.parseFileService.uploadImage(file, `avatar-${user.id}`);
     user.set('avatar', avatar);
@@ -289,11 +289,11 @@ export class AuthService {
     const apelido = payload.apelido.trim();
 
     if (name.length < 2) {
-      throw new Error('Informe o nome completo (minimo 2 caracteres).');
+      throw new Error('Informe o nome completo (mínimo 2 caracteres).');
     }
 
     if (apelido.length < 2) {
-      throw new Error('Informe um apelido (minimo 2 caracteres).');
+      throw new Error('Informe um apelido (mínimo 2 caracteres).');
     }
 
     if (!payload.email?.trim() || !this.isEmail(payload.email)) {
@@ -302,12 +302,12 @@ export class AuthService {
 
     if (!isAddressComplete(payload.address)) {
       throw new Error(
-        'Selecione seu endereco na lista. Ele e usado para eventos proximos e rankings por localidade.'
+        'Selecione seu endereço na lista. Ele é usado para eventos próximos e rankings por localidade.'
       );
     }
 
     if (payload.phone?.trim() && this.normalizePhoneForStorage(payload.phone).length < 10) {
-      throw new Error('Celular invalido. Informe DDD + numero (minimo 10 digitos).');
+      throw new Error('Celular inválido. Informe DDD + número (mínimo 10 digitos).');
     }
 
     const cpfDigits = String(payload.cpf || '').replace(/\D/g, '');
@@ -523,22 +523,22 @@ export class AuthService {
 
   async updateUserAccount(payload: UpdateUserAccountPayload): Promise<void> {
     const user = this.getCurrentUser();
-    if (!user) throw new Error('Faca login para atualizar seus dados.');
+    if (!user) throw new Error('Faça login para atualizar seus dados.');
 
     const name = payload.name.trim();
     const apelido = payload.apelido.trim();
     if (name.length < 2) {
-      throw new Error('Informe o nome completo (minimo 2 caracteres).');
+      throw new Error('Informe o nome completo (mínimo 2 caracteres).');
     }
     if (apelido.length < 2) {
-      throw new Error('Informe um apelido (minimo 2 caracteres).');
+      throw new Error('Informe um apelido (mínimo 2 caracteres).');
     }
     if (!payload.email?.trim() || !this.isEmail(payload.email)) {
       throw new Error('Informe um e-mail valido.');
     }
     if (!isAddressComplete(payload.address)) {
       throw new Error(
-        'Selecione seu endereco na lista. Ele e usado para eventos proximos e rankings por localidade.'
+        'Selecione seu endereço na lista. Ele é usado para eventos próximos e rankings por localidade.'
       );
     }
 
@@ -568,11 +568,11 @@ export class AuthService {
 
   async deleteAccount(password: string): Promise<void> {
     if (!this.getCurrentUser()) {
-      throw new Error('Faca login para excluir sua conta.');
+      throw new Error('Faça login para excluir sua conta.');
     }
     const current = password.trim();
     if (!current) {
-      throw new Error('Informe sua senha para confirmar a exclusao.');
+      throw new Error('Informe sua senha para confirmar a exclusão.');
     }
 
     try {
@@ -588,7 +588,7 @@ export class AuthService {
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
     const user = this.getCurrentUser();
-    if (!user) throw new Error('Faca login para alterar sua senha.');
+    if (!user) throw new Error('Faça login para alterar sua senha.');
 
     const current = currentPassword.trim();
     const next = newPassword.trim();
@@ -596,7 +596,7 @@ export class AuthService {
       throw new Error('Informe sua senha atual.');
     }
     if (next.length < MIN_PASSWORD_LENGTH) {
-      throw new Error(`A nova senha deve ter no minimo ${MIN_PASSWORD_LENGTH} caracteres.`);
+      throw new Error(`A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`);
     }
 
     try {
@@ -621,7 +621,7 @@ export class AuthService {
 
   async updatePersonalProfile(payload: UpdateUserProfilePayload): Promise<void> {
     const user = this.getCurrentUser();
-    if (!user) throw new Error('Faca login para atualizar seu perfil.');
+    if (!user) throw new Error('Faça login para atualizar seu perfil.');
 
     if (payload.birthDate !== undefined) {
       if (payload.birthDate) {
@@ -718,10 +718,10 @@ export class AuthService {
       throw new Error('Informe um e-mail valido.');
     }
     if (!/^\d{6}$/.test(digits)) {
-      throw new Error('Informe o codigo de 6 digitos enviado por e-mail.');
+      throw new Error('Informe o código de 6 digitos enviado por e-mail.');
     }
     if (!newPassword || newPassword.length < MIN_PASSWORD_LENGTH) {
-      throw new Error(`A nova senha deve ter no minimo ${MIN_PASSWORD_LENGTH} caracteres.`);
+      throw new Error(`A nova senha deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`);
     }
 
     try {
@@ -749,7 +749,7 @@ export class AuthService {
 
   async setPrimaryRole(role: ProfileRole): Promise<void> {
     const user = this.getCurrentUser();
-    if (!user) throw new Error('Faca login para salvar seu perfil.');
+    if (!user) throw new Error('Faça login para salvar seu perfil.');
 
     user.set('primaryRole', role);
     try {

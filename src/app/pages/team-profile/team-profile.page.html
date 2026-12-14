@@ -108,8 +108,8 @@
     <p>Empate(s): {{ profile['draws'] ?? 0 }}</p>
     <p>Derrota(s): {{ profile['losses'] ?? 0 }}</p>
     <p>Aproveitamento: {{ $any(profile['winRatePercent']) ?? 0 | number: '1.1-1' }}%</p>
-    <p>Cartoes amarelos: {{ profile['yellowCards'] ?? 0 }}</p>
-    <p>Cartoes vermelhos: {{ profile['redCards'] ?? 0 }}</p>
+    <p>Cartões amarelos: {{ profile['yellowCards'] ?? 0 }}</p>
+    <p>Cartões vermelhos: {{ profile['redCards'] ?? 0 }}</p>
     @if (profile['topScorer']) {
       <p>
         Goleador: {{ $any(profile['topScorer']).name }} ({{ $any(profile['topScorer']).goals }})
@@ -117,12 +117,12 @@
     }
     @if (profile['topPointsAthlete']) {
       <p>
-        Maior pontuacao: {{ $any(profile['topPointsAthlete']).name }}
+        Maior pontuação: {{ $any(profile['topPointsAthlete']).name }}
         ({{ $any(profile['topPointsAthlete']).points }})
       </p>
     }
     @if ($any(profile['lastResults'])?.length) {
-      <h2>Ultimos confrontos</h2>
+      <h2>Últimos confrontos</h2>
       @for (row of $any(profile['lastResults']); track row.eventId) {
         <p class="team-result-row">
           {{ formatMatchDate(row.startTime) }}
@@ -162,7 +162,7 @@
 
     @if ($any(profile['observations'])?.length) {
       <app-playful-card tone="muted" class="ion-margin-bottom">
-      <h2>Observacoes de sumula</h2>
+      <h2>Observações de súmula</h2>
       @for (obs of $any(profile['observations']); track obs.text) {
         <p>{{ obs.eventName }}: {{ obs.text }}</p>
       }

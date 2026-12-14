@@ -15,6 +15,7 @@ export type AthleteProfileFieldsSection = 'all' | 'positions' | 'measures' | 'ex
 @Component({
   selector: 'app-athlete-profile-fields',
   templateUrl: './athlete-profile-fields.component.html',
+  styleUrls: ['./athlete-profile-fields.component.scss'],
   standalone: false,
 })
 export class AthleteProfileFieldsComponent {

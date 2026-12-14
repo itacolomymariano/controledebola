@@ -1,7 +1,7 @@
 <div class="birth-date-picker">
   <ion-label class="field-label">{{ label }}</ion-label>
   <div class="select-row" [formGroup]="form">
-    <ion-item lines="none" class="select-item">
+    <ion-item lines="none" class="select-item select-item--day">
       <ion-select
         [label]="'birthDatePicker.day' | t"
         labelPlacement="stacked"
@@ -16,7 +16,7 @@
         }
       </ion-select>
     </ion-item>
-    <ion-item lines="none" class="select-item">
+    <ion-item lines="none" class="select-item select-item--month">
       <ion-select
         [label]="'birthDatePicker.month' | t"
         labelPlacement="stacked"
@@ -27,11 +27,11 @@
         (ionBlur)="markAsTouched()"
       >
         @for (month of months; track month.value) {
-          <ion-select-option [value]="month.value">{{ month.label }}</ion-select-option>
+          <ion-select-option [value]="month.value">{{ month.value }}</ion-select-option>
         }
       </ion-select>
     </ion-item>
-    <ion-item lines="none" class="select-item">
+    <ion-item lines="none" class="select-item select-item--year">
       <ion-select
         [label]="'birthDatePicker.year' | t"
         labelPlacement="stacked"

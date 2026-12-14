@@ -2,7 +2,95 @@
 
 Documento vivo para acelerar intervencoes futuras. Complementa `AGENTS.md` e `docs/GUIA-CICLO-DE-VIDA-E-ARQUITETURA.md` — nao os substitui.
 
-**Ultima atualizacao:** 2026-12-03 (release lojas 1.0.18 / AAB 425)
+**Ultima atualizacao:** 2026-12-14 (lojas 1.0.19 / AAB 446)
+
+### 2026-12-14 — Release lojas 1.0.19
+
+- **Play:** AAB assinado `versionCode` **446** / `2026.12.14.0446`, pacote `com.minhapelada.app`. Copia em `releases/app-release-2026.12.14.0446.aab` (gitignored). Gradle `signReleaseBundle` OK.
+- **Apple:** marketing **1.0.19** (trilha **1.0.18** fechada). Repo **446** → workflow `release-ipa` gera compilação **447**. Link no [IOS-APP-STORE-VERSION-SEQUENCE.md](IOS-APP-STORE-VERSION-SEQUENCE.md).
+- **Aviso 90725:** IPA ainda no iOS 26 SDK (`macos-26`). Exigência do iOS 27 SDK só em abril de 2027.
+- **Cloud:** este release inclui `cloud/main.js` (mapa do mural). Publicar no Back4App à parte; o AAB/IPA não faz esse deploy.
+- **Arquivos:** `package.json`, `.app-release-state.json`, `android/app/build.gradle`, `app-release.ts`, mais o trabalho pendente desde 1.0.18.
+
+### 2026-12-11 — Exclusão: olho da senha visível
+
+- O botão injetado no `ion-alert` não aparecia no aparelho. A confirmação da senha (menu, Perfil e Meus dados) agora é um diálogo do app, com `ion-input` e o mesmo olho do login.
+- **Arquivos:** `password-prompt-modal`, `password-prompt.service`, menu, Perfil, Meus dados. Sem Cloud.
+
+### 2026-12-10 — Exclusão no menu: olho da senha
+
+- O alerta de senha da exclusão (menu, Perfil e Meus dados) já chamava `attachPasswordToggleToAlert`, mas o campo do Ionic tem `width: 100%` e empurrava o botão para fora do cartão.
+- O botão agora fica na mesma linha do campo, com ícone próprio. Sem Cloud.
+
+### 2026-12-10 — Cadastro: verificação expirada
+
+- O desafio anti-bot vale 10 minutos desde a abertura de Criar conta. Demorar na foto (ou em outro passo) fazia o passo 6 falhar com "Verificacao de cadastro expirada" e só saía limpando os dados do app.
+- Ao entrar na verificação com desafio da nuvem com mais de 8 minutos, ou nesse erro (e em "ja utilizada"), o app pede outro desafio, limpa só a resposta e mantém senha, foto e rascunho. Sem Cloud.
+- **Arquivos:** `register.page.ts`, i18n `register.captchaExpired`, guia (Cadastro anti-bot).
+
+### 2026-12-09 — Exclusão: mostrar senha; nascimento em uma linha
+
+- Confirmação de exclusão (menu, Perfil, Meus dados): botão de olho no campo senha do alerta, via `password-alert-toggle.util.ts`. Reusa `login.showPassword` / `login.hidePassword`.
+- `app-birth-date-picker`: Dia, Mês e Ano na mesma linha. O mês é o número 1–12. Vale para cadastro, Meus dados, pelada, time e lendas. Sem `type="date"`. Sem Cloud.
+
+### 2026-12-08 — Exclusão de conta: cartão da senha permanecia
+
+- O alerta "Confirme com a senha" ficava aberto de propósito até a senha ser aceita. Depois do sucesso, o aviso de conta excluída abria por cima e o cartão da senha continuava na tela.
+- O cartão agora fecha antes desse aviso. Menu, Perfil e Meus dados. Sem Cloud.
+
+### 2026-12-08 — Cadastro: sugestão de endereço em loop
+
+- Cada letra regravava o campo (spinner dentro do item + `emitValue` na digitação) e a busca recomeçava. A lista não parava.
+- A consulta agora espera o texto estabilizar, não altera o que está digitado e o indicador ficou fora do campo. Sem Cloud.
+
+### 2026-12-08 — Cadastro: busca antiga apagava o endereço escolhido
+
+- Depois do toque na sugestão, a busca da digitação anterior ainda concluía e zerava latitude/longitude. Criar conta via o endereço incompleto.
+- A busca atrasada agora é ignorada se o texto já mudou. O endereço completo confirmado fica guardado até o envio.
+- Sem Cloud.
+
+### 2026-12-08 — Cadastro: endereço da lista se perdia
+
+- A etapa de endereço sai da tela ao continuar. A seleção só era gravada no formulário interno, depois de consultas lentas. Criar conta lia o valor antigo e pedia para selecionar de novo.
+- A sugestão agora é gravada na hora. CEP faltante vem do ViaCEP. A busca de ruas dispara Photon e Nominatim juntos e cancela a digitação anterior.
+- Mensagem: "Ele é usado" (acento) em `auth.service`. Sem Cloud.
+
+### 2026-12-08 — Menu sanduíche: Excluir conta
+
+### 2026-12-08 — Menu sanduíche: Excluir conta
+
+- A exclusão permanente já existia em Perfil e Meus dados (`deleteMyAccount`). O menu não tinha a opção.
+- **Menu** (logado), acima de Sair: **Excluir conta**. Mesma confirmação e senha. Sem Cloud novo.
+- **Arquivos:** `app.component`, guia e `APP-STORE-REVIEW.md`.
+
+### 2026-12-08 — Primeiro acesso: cinco perfis e Outros
+
+- **Depois do desafio:** `/profile-setup` abre com atleta, árbitro (rótulo só neste cartão), treinador, preparador físico, scout e **Outros…**. O toque no card entra no wizard daquele perfil (`selectRole` → `continueFromPick`). Outros lista o restante (`PROFILE_SETUP_OTHER_ROLES`) e Voltar volta aos cinco.
+- **Arquivos:** `profile-role.model.ts`, `profile-setup`, `app-storage` (`pickList` no rascunho), i18n pt/en/es. Sem Cloud.
+- **Teste:** `profile-setup.page.spec.ts` (lista inicial, Outros, volta do torcedor, rascunho).
+
+### 2026-12-07 — Nascimento no wizard: mês e ano inteiros
+
+- **Onde:** `birth-date-picker` no cadastro (passo “Onde você joga”). As três colunas iguais cortavam o valor do `ion-select`.
+- **Layout:** dia e ano na primeira linha; mês na linha de baixo, largura inteira. O texto selecionado não usa mais reticências.
+- **Sem Cloud.** Vale também em Meus dados, pelada, time e lendas, que usam o mesmo componente.
+
+### 2026-12-07 — Wizard curto no primeiro acesso
+
+- **Onboarding:** só boas-vindas e apresentação; o passo “como você participa” saiu. Continuar abre o cadastro. Voltar do primeiro passo do cadastro volta à apresentação se o onboarding ainda não foi concluído.
+- **Depois do desafio:** `/profile-setup` lista os 13 perfis e segue só o wizard daquele perfil. Ao salvar, pergunta organizador de pelada, dono de time ou não (`/pelada-create`, `/team/form?new=1` ou `/tabs/peladas`). O tour longo não abre sozinho (`setWizardTourDismissed`). Menu **Usar o Wizard** permanece.
+- **Valores do atleta:** “Quanto você cobra…” quebra em duas linhas no DOM claro (`athlete-profile-fields`), pt/en/es.
+- **Arquivos:** `onboarding`, `register`, `splash`, `post-auth-navigation`, `profile-setup`, `app-storage`, `athlete-profile-fields`, i18n. Sem Cloud.
+- **Teste:** `profile-setup.page.spec.ts` (fases pick, atleta, organizador).
+
+### 2026-12-06 — Splash e mural da pelada
+
+- **Splash:** faixa, ondas, bola e fundo da Home (`splash.page`).
+- **Promessa:** card do evento playful sai junto com o Master (`mural-highlights-panel`, `scope === 'event'`).
+- **Gols (scout):** hub com Voltar em `mural-explore-curiosities`.
+- **Mapa de atletas:** pelada/evento usa participantes confirmados (perfil de atleta, papel ou fallback da localização), cidade mesmo sem UF. Publicar `cloud/main.js`.
+- **Drill-down:** cidade e bairro listam imagem, apelido, posição e idade (`getMuralParticipantLocationStats.members`).
+- **pt-BR:** acentuação de textos visíveis. Códigos (`socio`, `usuarios`, passos de wizard) permanecem sem acento.
 
 ### 2026-12-03 — Release lojas 1.0.18
 

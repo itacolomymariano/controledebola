@@ -37,7 +37,7 @@ export class FanProfileService {
 
   async create(payload: CreateFanProfilePayload): Promise<FanProfile> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para criar o perfil de torcedor.');
+    if (!user) throw new Error('Faça login para criar o perfil de torcedor.');
 
     const existing = await this.getForCurrentUser();
     if (existing) return this.update(payload);
@@ -58,7 +58,7 @@ export class FanProfileService {
 
   async update(payload: UpdateFanProfilePayload): Promise<FanProfile> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para atualizar o perfil de torcedor.');
+    if (!user) throw new Error('Faça login para atualizar o perfil de torcedor.');
 
     const query = new Parse.Query(CLASS);
     query.equalTo('user', user);

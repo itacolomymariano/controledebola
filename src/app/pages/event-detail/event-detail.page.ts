@@ -1153,9 +1153,9 @@ export class EventDetailPage implements OnDestroy {
   async openGandulaDutyInfo(): Promise<void> {
     if (!this.canAccessGandulaDuty) return;
     await this.showInfo(
-      'Voce esta confirmado como gandula neste evento. ' +
+      'Você esta confirmado como gandula neste evento. ' +
         'Apoie a busca de bolas e o fluxo de jogo em campo. ' +
-        'Sua presenca aparece na lista de participantes.'
+        'Sua presença aparece na lista de participantes.'
     );
   }
 
@@ -3985,7 +3985,7 @@ export class EventDetailPage implements OnDestroy {
       this.teamMatchGoalkeeperWarning = alerts
         .map((alert) => {
           const names = alert.names.length ? ` (${alert.names.join(', ')})` : '';
-          return `${alert.teamName}: ${alert.unconfirmedCount} goleiro(s) convocado(s) ainda sem confirmacao efetiva${names}.`;
+          return `${alert.teamName}: ${alert.unconfirmedCount} goleiro(s) convocado(s) ainda sem confirmação efetiva${names}.`;
         })
         .join(' ');
 

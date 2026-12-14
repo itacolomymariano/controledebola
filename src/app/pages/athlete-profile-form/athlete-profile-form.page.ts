@@ -223,8 +223,8 @@ export class AthleteProfileFormPage {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       const message = buildMissingFieldsMessage(this.form, {
-        primaryPosition: 'Posicao principal',
-        shoeSize: 'Numero do pe',
+        primaryPosition: 'Posição principal',
+        shoeSize: 'Número do pe',
         heightMeter: 'Altura (metros)',
         heightCm: 'Altura (centimetros)',
         weight: 'Peso',

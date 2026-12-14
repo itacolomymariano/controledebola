@@ -52,7 +52,7 @@ export class PeladaCashService {
 
   async create(peladaId: string, payload: CreateCashEntryPayload): Promise<PeladaCashEntry> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');
@@ -96,7 +96,7 @@ export class PeladaCashService {
 
   async deleteEntry(entryId: string, peladaId: string): Promise<void> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');
@@ -117,7 +117,7 @@ export class PeladaCashService {
     payload: Partial<CreateCashEntryPayload>
   ): Promise<PeladaCashEntry> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');

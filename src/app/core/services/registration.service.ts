@@ -364,7 +364,7 @@ export class RegistrationService {
 
   async listForEvent(eventId: string): Promise<EventRegistrationListItem[]> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
 
     if (!this.eventService.isCurrentUserAdmin(event)) {
       throw new Error('Apenas o administrador pode ver a lista completa de participantes.');
@@ -729,7 +729,7 @@ export class RegistrationService {
     paymentConfirmed: boolean
   ): Promise<EventRegistrationListItem> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
 
     if (!this.eventService.isCurrentUserAdmin(event)) {
       throw new Error('Apenas o administrador pode confirmar pagamentos.');
@@ -744,7 +744,7 @@ export class RegistrationService {
     paymentExempt: boolean
   ): Promise<EventRegistrationListItem> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
 
     if (!this.eventService.isCurrentUserAdmin(event)) {
       throw new Error('Apenas o administrador pode isentar pagamentos.');
@@ -796,7 +796,7 @@ export class RegistrationService {
     query.include('athlete');
     const registration = await query.first();
     if (!registration) {
-      throw new Error('Inscricao nao encontrada.');
+      throw new Error('Inscrição não encontrada.');
     }
 
     const participationFee = Number(event.participationFee ?? 0);
@@ -861,7 +861,7 @@ export class RegistrationService {
     role: ProfileRole
   ): Promise<EventRegistrationListItem> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
 
     if (!this.eventService.isCurrentUserAdmin(event)) {
       throw new Error('Apenas o administrador pode adicionar participantes anonimos.');
@@ -886,7 +886,7 @@ export class RegistrationService {
     action: 'check_in' | 'undo'
   ): Promise<EventRegistrationListItem[]> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
 
     if (!this.eventService.isCurrentUserAdmin(event)) {
       throw new Error('Apenas o administrador pode registrar chegada.');
@@ -907,7 +907,7 @@ export class RegistrationService {
 
   async ensureArrivalOrders(eventId: string): Promise<void> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
 
     if (!this.eventService.isCurrentUserAdmin(event)) {
       return;
@@ -994,28 +994,28 @@ export class RegistrationService {
 
   async register(payload: RegisterForEventPayload): Promise<EventRegistration> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para se inscrever.');
+    if (!user) throw new Error('Faça login para se inscrever.');
 
     const apelido = payload.apelido.trim();
     if (apelido.length < 2) {
-      throw new Error('Informe um apelido (minimo 2 caracteres).');
+      throw new Error('Informe um apelido (mínimo 2 caracteres).');
     }
 
     if (payload.role === 'referee') {
-      throw new Error('Arbitros sao convidados pelo administrador do evento.');
+      throw new Error('Árbitros são convidados pelo administrador do evento.');
     }
 
     if (!payload.committed) {
-      throw new Error('Confirme o compromisso de participacao.');
+      throw new Error('Confirme o compromisso de participação.');
     }
 
     const existing = await this.getForEventAndRole(payload.eventId, payload.role);
     if (existing) {
-      throw new Error('Voce ja esta inscrito neste papel neste evento.');
+      throw new Error('Você já está inscrito neste papel neste evento.');
     }
 
     if (await this.isApelidoTakenInEvent(payload.eventId, apelido, user.id)) {
-      throw new Error('Apelido ja utilizado neste evento. Escolha outro.');
+      throw new Error('Apelido já utilizado neste evento. Escolha outro.');
     }
 
     const eventQuery = new Parse.Query(EVENT_CLASS);
@@ -1119,13 +1119,13 @@ export class RegistrationService {
 
     if (payload.role === 'athlete') {
       if (!payload.athleteProfileId) {
-        throw new Error('Perfil de atleta obrigatorio para esta inscricao.');
+        throw new Error('Perfil de atleta obrigatório para esta inscrição.');
       }
       registration.set('athlete', AthletePointer.createWithoutData(payload.athleteProfileId));
       const eventType = targetEvent.get('type') as string;
       if (eventType === 'team_match') {
         throw new Error(
-          'Em confrontos, atletas entram por convocacao ou solicitacao ao presidente do time.'
+          'Em confrontos, atletas entram por convocação ou solicitação ao presidente do time.'
         );
       }
     }
@@ -1152,20 +1152,20 @@ export class RegistrationService {
     options?: { invited?: boolean; teamSide?: TeamSide; offeredAmount?: number }
   ): Promise<EventRegistration> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para aceitar o convite.');
+    if (!user) throw new Error('Faça login para aceitar o convite.');
 
     const normalizedApelido = apelido.trim();
     if (normalizedApelido.length < 2) {
-      throw new Error('Apelido invalido.');
+      throw new Error('Apelido inválido.');
     }
 
     const existing = await this.getForEventAndRole(eventId, role);
     if (existing) {
-      throw new Error('Voce ja esta inscrito neste papel neste evento.');
+      throw new Error('Você já está inscrito neste papel neste evento.');
     }
 
     if (await this.isApelidoTakenInEvent(eventId, normalizedApelido, user.id)) {
-      throw new Error('Apelido ja utilizado neste evento.');
+      throw new Error('Apelido já utilizado neste evento.');
     }
 
     const targetEvent = await new Parse.Query(EVENT_CLASS).include('pelada').get(eventId);
@@ -1219,7 +1219,7 @@ export class RegistrationService {
 
   async cancelRegistration(eventId: string, role?: ProfileRole): Promise<void> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para cancelar a inscricao.');
+    if (!user) throw new Error('Faça login para cancelar a inscrição.');
 
     const query = new Parse.Query(CLASS);
     query.equalTo('event', EventPointer.createWithoutData(eventId));
@@ -1230,7 +1230,7 @@ export class RegistrationService {
     const registration = await query.first();
 
     if (!registration) {
-      throw new Error('Voce nao esta inscrito neste evento.');
+      throw new Error('Você não está inscrito neste evento.');
     }
 
     try {
@@ -1245,8 +1245,8 @@ export class RegistrationService {
     const start = this.formatDateTime(conflict.startTime);
     const end = this.formatDateTime(conflict.endTime);
     return (
-      `Voce ja esta inscrito no evento "${conflict.eventName}" no mesmo horario ` +
-      `(${start} - ${end}). Cancele essa inscricao para participar deste evento.`
+      `Você já está inscrito no evento "${conflict.eventName}" no mesmo horário ` +
+      `(${start} - ${end}). Cancele essa inscrição para participar deste evento.`
     );
   }
 
@@ -1567,7 +1567,7 @@ export class RegistrationService {
 
     const remaining = Number(sanction.get('remainingEventBlocks') ?? 0);
     throw new Error(
-      `Voce esta impedido de participar nesta pelada por ${remaining} evento(s) apos expulsao.`
+      `Você esta impedido de participar nesta pelada por ${remaining} evento(s) após expulsao.`
     );
   }
 

@@ -253,12 +253,12 @@ export class EventMuralPage implements OnInit, OnDestroy {
 
   openMediaRadio(): void {
     if (!this.eventId) return;
-    void this.router.navigate(['/event', this.eventId, 'mural', 'media', 'radio']);
+    void this.router.navigate(['/event', this.eventId, 'mural', 'media', 'rádio']);
   }
 
   openMediaVideo(): void {
     if (!this.eventId) return;
-    void this.router.navigate(['/event', this.eventId, 'mural', 'media', 'video']);
+    void this.router.navigate(['/event', this.eventId, 'mural', 'media', 'vídeo']);
   }
 
   rankingSectionForRole(role: MuralTargetRole): MuralRankingDisplaySection | undefined {
@@ -283,7 +283,7 @@ export class EventMuralPage implements OnInit, OnDestroy {
       this.eventId = resolveRouteParam(this.route, 'id');
     }
     if (!this.eventId) {
-      this.errorMessage = 'Evento nao identificado. Volte ao detalhe do evento e abra o mural novamente.';
+      this.errorMessage = 'Evento não identificado. Volte ao detalhe do evento e abra o mural novamente.';
       this.loadFailed = true;
       this.loading = false;
       this.cdr.markForCheck();
@@ -300,7 +300,7 @@ export class EventMuralPage implements OnInit, OnDestroy {
       ]);
     } catch (error: unknown) {
       console.warn('event-mural load failed', error);
-      this.errorMessage = 'Nao foi possivel carregar o mural do evento. Tente novamente.';
+      this.errorMessage = 'Não foi possível carregar o mural do evento. Tente novamente.';
       this.loadFailed = true;
     } finally {
       this.loading = false;
@@ -416,6 +416,7 @@ export class EventMuralPage implements OnInit, OnDestroy {
           byState: dashboard.locationStats.byState ?? [],
           byCity: dashboard.locationStats.byCity ?? [],
           byNeighborhood: dashboard.locationStats.byNeighborhood ?? [],
+          members: dashboard.locationStats.members ?? [],
         };
       } else {
         const participantIds = this.participants.map((participant) => participant.userId);
@@ -455,7 +456,7 @@ export class EventMuralPage implements OnInit, OnDestroy {
 
     if (this.cloudUnavailable) {
       this.errorMessage =
-        'Publique o Cloud Code atualizado no Back4App para carregar rankings e estatisticas completas.';
+        'Publique o Cloud Code atualizado no Back4App para carregar rankings e estatísticas completas.';
     }
 
     this.cdr.markForCheck();

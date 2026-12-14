@@ -33,7 +33,7 @@ export class FanPredictionService {
 
   async save(payload: CreateFanPredictionPayload): Promise<FanPrediction> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para salvar palpites.');
+    if (!user) throw new Error('Faça login para salvar palpites.');
 
     const eventPtr = Parse.Object.extend(EVENT_CLASS).createWithoutData(payload.eventId);
     const existingQuery = new Parse.Query(CLASS);

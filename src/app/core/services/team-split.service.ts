@@ -46,7 +46,7 @@ export class TeamSplitService {
       const result = await Parse.Cloud.run('saveEventTeamSplit', payload);
       const normalized = this.normalizeSavedState(result);
       if (!normalized) {
-        throw new Error('Resposta invalida ao salvar separacao.');
+        throw new Error('Resposta inválida ao salvar separação.');
       }
       return normalized;
     } catch (error: unknown) {
@@ -104,14 +104,14 @@ export class TeamSplitService {
 
   private async clearSplitClient(eventId: string): Promise<void> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const query = new Parse.Query(EVENT_CLASS);
     query.include('admin');
     const event = await query.get(eventId);
     const admin = event.get('admin');
     if (admin?.id !== user.id) {
-      throw new Error('Apenas o administrador pode desfazer a separacao.');
+      throw new Error('Apenas o administrador pode desfazer a separação.');
     }
     event.unset('teamSplit');
     await event.save();
@@ -120,7 +120,7 @@ export class TeamSplitService {
   private async saveSplitClient(payload: SaveEventTeamSplitPayload): Promise<EventTeamSplitState> {
     const user = Parse.User.current();
     if (!user) {
-      throw new Error('Faca login para salvar a separacao.');
+      throw new Error('Faça login para salvar a separação.');
     }
 
     const query = new Parse.Query(EVENT_CLASS);
@@ -128,7 +128,7 @@ export class TeamSplitService {
     const event = await query.get(payload.eventId);
     const admin = event.get('admin') as Parse.User | undefined;
     if (admin?.id !== user.id) {
-      throw new Error('Apenas o administrador pode salvar a separacao.');
+      throw new Error('Apenas o administrador pode salvar a separação.');
     }
 
     const state = this.buildTeamSplitState(payload);
@@ -137,7 +137,7 @@ export class TeamSplitService {
 
     const normalized = this.normalizeSavedState(state);
     if (!normalized) {
-      throw new Error('Nao foi possivel salvar a separacao.');
+      throw new Error('Não foi possível salvar a separação.');
     }
     return normalized;
   }

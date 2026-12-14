@@ -8,7 +8,7 @@ export async function startAudioRecording(
   onRemainingMs?: (remainingMs: number) => void
 ): Promise<AudioRecordingSession> {
   if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-    throw new Error('Microfone nao disponivel neste dispositivo.');
+    throw new Error('Microfone não disponível neste dispositivo.');
   }
 
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });

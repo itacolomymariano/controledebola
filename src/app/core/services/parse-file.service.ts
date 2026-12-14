@@ -20,7 +20,7 @@ export class ParseFileService {
     }
 
     if (file.size > MAX_IMAGE_BYTES) {
-      throw new Error('A imagem deve ter no maximo 5 MB.');
+      throw new Error('A imagem deve ter no máximo 5 MB.');
     }
 
     let optimizedFile: File;
@@ -42,10 +42,10 @@ export class ParseFileService {
 
   async uploadAudio(blob: Blob, fileName: string, mimeType: string): Promise<Parse.File> {
     if (!blob || blob.size <= 0) {
-      throw new Error('Audio invalido.');
+      throw new Error('Áudio inválido.');
     }
     if (blob.size > MAX_AUDIO_BYTES) {
-      throw new Error('O audio deve ter no maximo 8 MB.');
+      throw new Error('O áudio deve ter no máximo 8 MB.');
     }
 
     const extension = mimeType.includes('mp4') || mimeType.includes('aac') ? 'm4a' : 'webm';
@@ -61,15 +61,15 @@ export class ParseFileService {
 
   async uploadVideo(file: File | Blob, fileName: string, mimeType?: string): Promise<Parse.File> {
     if (!file || file.size <= 0) {
-      throw new Error('Video invalido.');
+      throw new Error('Vídeo inválido.');
     }
     if (file.size > MAX_VIDEO_BYTES) {
-      throw new Error('O video deve ter no maximo 80 MB.');
+      throw new Error('O vídeo deve ter no máximo 80 MB.');
     }
 
     const type = mimeType || (file instanceof File ? file.type : '') || 'video/mp4';
     if (!type.startsWith('video/')) {
-      throw new Error('Selecione um arquivo de video.');
+      throw new Error('Selecione um arquivo de vídeo.');
     }
 
     let extension = 'mp4';
@@ -94,7 +94,7 @@ export class ParseFileService {
       throw new Error('Selecione um arquivo.');
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      throw new Error('O anexo deve ter no maximo 5 MB.');
+      throw new Error('O anexo deve ter no máximo 5 MB.');
     }
 
     const allowed =
@@ -103,7 +103,7 @@ export class ParseFileService {
       file.type.startsWith('text/') ||
       !file.type;
     if (!allowed) {
-      throw new Error('Use imagem, PDF ou texto (ate 5 MB).');
+      throw new Error('Use imagem, PDF ou texto (até 5 MB).');
     }
 
     const extension = (file.name.split('.').pop() || 'bin').replace(/[^\w]+/g, '').slice(0, 8);

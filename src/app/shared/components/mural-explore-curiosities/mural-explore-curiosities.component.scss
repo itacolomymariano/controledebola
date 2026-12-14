@@ -3,3 +3,22 @@
   font-weight: 600;
   margin: 0.75rem 0 0.5rem;
 }
+
+.mural-explore-back {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+
+  .mural-explore-section-title {
+    margin: 0;
+  }
+
+  ion-button {
+    margin: 0;
+    --padding-start: 0.5rem;
+    --padding-end: 0.65rem;
+    font-weight: 600;
+  }
+}

@@ -151,6 +151,46 @@
         }
       </div>
     }
+  } @else if (flatPeopleSource) {
+    <div class="drilldown-header">
+      <ion-button
+        class="drilldown-back-btn"
+        fill="outline"
+        size="small"
+        (click)="closeFlatPeople()"
+      >
+        <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>
+        {{ 'common.back' | t }}
+      </ion-button>
+      <ion-note>{{ selectedPlaceLabel }}</ion-note>
+    </div>
+    @if (!flatPeople.length) {
+      <ion-note color="medium">{{ 'mural.stats.noPeopleInPlace' | t }}</ion-note>
+    }
+    @for (person of flatPeople; track person.userId) {
+      <div class="location-person">
+        <app-user-avatar
+          [avatarUrl]="person.avatarUrl"
+          [alt]="person.apelido"
+          size="md"
+        ></app-user-avatar>
+        <div class="location-person__text">
+          <h3>{{ person.apelido }}</h3>
+          <p>
+            <strong>{{ 'mural.showcase.position' | t }}</strong>
+            {{ person.primaryPosition || ('mural.stats.notInformed' | t) }}
+          </p>
+          <p>
+            <strong>{{ 'mural.showcase.age' | t }}</strong>
+            @if (person.age != null) {
+              {{ 'mural.showcase.ageYears' | t: { age: person.age } }}
+            } @else {
+              {{ 'mural.stats.notInformed' | t }}
+            }
+          </p>
+        </div>
+      </div>
+    }
   } @else {
     @if (showCity) {
       <div class="stats-section">
@@ -159,10 +199,10 @@
           <ion-note color="medium">{{ 'mural.stats.noCityAddress' | t }}</ion-note>
         }
         @for (row of stats!.byCity; track row.label) {
-          <div class="stats-row">
+          <button type="button" class="stats-row stats-row-button" (click)="openCityPeople(row.label)">
             <span class="stats-label">{{ row.label }}</span>
             <ion-badge color="primary">{{ row.count }}</ion-badge>
-          </div>
+          </button>
         }
       </div>
     }
@@ -206,10 +246,14 @@
             <ion-note color="medium">{{ 'mural.stats.noNeighborhoodAddress' | t }}</ion-note>
           }
           @for (row of stats!.byNeighborhood; track row.label) {
-            <div class="stats-row">
+            <button
+              type="button"
+              class="stats-row stats-row-button"
+              (click)="openNeighborhoodPeople(row.label)"
+            >
               <span class="stats-label">{{ row.label }}</span>
               <ion-badge color="primary">{{ row.count }}</ion-badge>
-            </div>
+            </button>
           }
         }
       </div>

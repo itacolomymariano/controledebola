@@ -540,6 +540,7 @@ async function mapPerformanceRowsForMural(scope, scopeId, performances) {
 function buildLocationStatsFromParticipantRows(participants) {
   const byCity = new Map();
   const byNeighborhood = new Map();
+  const members = [];
   let total = 0;
 
   for (const row of participants) {
@@ -549,14 +550,28 @@ function buildLocationStatsFromParticipantRows(participants) {
     const state = normalizeBrazilUfLabel(address.state);
     if (!city && !neighborhood) continue;
     total += 1;
-    if (city) {
-      const cityLabel = state ? `${city} - ${state}` : city;
+    const cityLabel = city ? (state ? `${city} - ${state}` : city) : '';
+    const neighborhoodLabel = neighborhood
+      ? [neighborhood, city, state].filter(Boolean).join(' · ')
+      : '';
+    if (cityLabel) {
       byCity.set(cityLabel, (byCity.get(cityLabel) || 0) + 1);
     }
-    if (neighborhood) {
-      const label = [neighborhood, city, state].filter(Boolean).join(' · ');
-      byNeighborhood.set(label, (byNeighborhood.get(label) || 0) + 1);
+    if (neighborhoodLabel) {
+      byNeighborhood.set(neighborhoodLabel, (byNeighborhood.get(neighborhoodLabel) || 0) + 1);
     }
+    const birthDate = row.birthDate ? new Date(row.birthDate) : null;
+    const age =
+      typeof calcAgeFromBirthDate === 'function' ? calcAgeFromBirthDate(birthDate) : null;
+    members.push({
+      userId: String(row.userId || ''),
+      apelido: String(row.apelido || row.userName || 'Participante').trim(),
+      avatarUrl: row.avatarUrl || '',
+      primaryPosition: String(row.profileLabel || '').trim(),
+      age: age == null ? null : age,
+      city: cityLabel,
+      neighborhood: neighborhoodLabel,
+    });
   }
 
   return {
@@ -564,6 +579,7 @@ function buildLocationStatsFromParticipantRows(participants) {
     byState: [],
     byCity: sortLocationCounts(byCity),
     byNeighborhood: sortLocationCounts(byNeighborhood),
+    members,
   };
 }
 
@@ -2060,10 +2076,52 @@ async function collectMuralStatsUserIds(scope, scopeId, extraUserIds) {
   return ids;
 }
 
-function buildMuralParticipantLocationStats(users, includeState) {
+async function loadPrimaryPositionByUserId(userIds) {
+  const map = new Map();
+  const idList = Array.from(userIds || []).map((id) => String(id)).filter(Boolean);
+  for (let i = 0; i < idList.length; i += 100) {
+    const batch = idList.slice(i, i + 100);
+    const pointers = batch.map((id) => Parse.User.createWithoutData(id));
+    const query = new Parse.Query('AthleteProfile');
+    query.containedIn('user', pointers);
+    query.select(['user', 'primaryPosition']);
+    query.limit(100);
+    const profiles = await query.find({ useMasterKey: true });
+    for (const profile of profiles) {
+      const user = profile.get('user');
+      const userId = user && user.id ? String(user.id) : '';
+      const position = String(profile.get('primaryPosition') || '').trim();
+      if (userId && position && !map.has(userId)) map.set(userId, position);
+    }
+  }
+  return map;
+}
+
+async function loadAthleteProfileUserIdSet(userIds) {
+  const ids = new Set();
+  const idList = Array.from(userIds || []).map((id) => String(id)).filter(Boolean);
+  for (let i = 0; i < idList.length; i += 100) {
+    const batch = idList.slice(i, i + 100);
+    const pointers = batch.map((id) => Parse.User.createWithoutData(id));
+    const query = new Parse.Query('AthleteProfile');
+    query.containedIn('user', pointers);
+    query.select(['user']);
+    query.limit(100);
+    const profiles = await query.find({ useMasterKey: true });
+    for (const profile of profiles) {
+      const user = profile.get('user');
+      if (user && user.id) ids.add(String(user.id));
+    }
+  }
+  return ids;
+}
+
+function buildMuralParticipantLocationStats(users, includeState, positionByUserId, includeMembers) {
   const byState = new Map();
   const byCity = new Map();
   const byNeighborhood = new Map();
+  const positions = positionByUserId || new Map();
+  const members = [];
   let total = 0;
 
   for (const user of users) {
@@ -2079,16 +2137,34 @@ function buildMuralParticipantLocationStats(users, includeState) {
       byState.set(state, (byState.get(state) || 0) + 1);
     }
 
-    if (city) {
-      const cityLabel = includeState && state ? `${city} - ${state}` : city;
+    const cityLabel = city ? (includeState && state ? `${city} - ${state}` : city) : '';
+    if (cityLabel) {
       byCity.set(cityLabel, (byCity.get(cityLabel) || 0) + 1);
     }
 
-    if (neighborhood) {
-      const neighborhoodLabel = [neighborhood, city, includeState ? state : '']
-        .filter(Boolean)
-        .join(' · ');
+    const neighborhoodLabel = neighborhood
+      ? [neighborhood, city, includeState ? state : ''].filter(Boolean).join(' · ')
+      : '';
+    if (neighborhoodLabel) {
       byNeighborhood.set(neighborhoodLabel, (byNeighborhood.get(neighborhoodLabel) || 0) + 1);
+    }
+
+    if (includeMembers) {
+      const birthDate = user.get('birthDate');
+      const age =
+        typeof calcAgeFromBirthDate === 'function' ? calcAgeFromBirthDate(birthDate) : null;
+      members.push({
+        userId: String(user.id),
+        apelido: String(user.get('apelido') || user.get('name') || 'Participante').trim(),
+        avatarUrl:
+          (typeof resolveStoredAvatarUrl === 'function'
+            ? resolveStoredAvatarUrl(user, null)
+            : '') || '',
+        primaryPosition: positions.get(String(user.id)) || '',
+        age: age == null ? null : age,
+        city: cityLabel,
+        neighborhood: neighborhoodLabel,
+      });
     }
   }
 
@@ -2097,6 +2173,7 @@ function buildMuralParticipantLocationStats(users, includeState) {
     byState: includeState ? sortLocationCounts(byState) : [],
     byCity: sortLocationCounts(byCity),
     byNeighborhood: sortLocationCounts(byNeighborhood),
+    members: includeMembers ? members : [],
   };
 }
 
@@ -2117,6 +2194,7 @@ Parse.Cloud.define('getMuralParticipantLocationStats', async (request) => {
       byState: [],
       byCity: [],
       byNeighborhood: [],
+      members: [],
     };
   }
 
@@ -2130,7 +2208,16 @@ Parse.Cloud.define('getMuralParticipantLocationStats', async (request) => {
     users.push(...(await userQuery.find({ useMasterKey: true })));
   }
 
-  return buildMuralParticipantLocationStats(users, includeState);
+  const includeMembers = scope !== 'app';
+  const positionByUserId = includeMembers
+    ? await loadPrimaryPositionByUserId(idList)
+    : new Map();
+  return buildMuralParticipantLocationStats(
+    users,
+    includeState,
+    positionByUserId,
+    includeMembers
+  );
 });
 
 async function buildHighlightGoalRowsFromRawPerformances(rawPerformances) {
@@ -3676,7 +3763,8 @@ Parse.Cloud.define('getEventMuralDashboard', async (request) => {
     userQuery.limit(100);
     users.push(...(await userQuery.find({ useMasterKey: true })));
   }
-  let locationStats = buildMuralParticipantLocationStats(users, false);
+  const positionByUserId = await loadPrimaryPositionByUserId(participantIds);
+  let locationStats = buildMuralParticipantLocationStats(users, false, positionByUserId, true);
   if (!locationStats.total) {
     locationStats = buildLocationStatsFromParticipantRows(participants);
   }
@@ -5194,6 +5282,53 @@ function pickHeightShowcase(rows, mode, createdAtByUserId) {
   return buildMuralShowcaseFromParticipantRow(winner.row, winner.heightCm, 'Altura (cm)');
 }
 
+async function resolveExploreMapAthleteUserIds(
+  scope,
+  scopeId,
+  participantRows,
+  performances,
+  voteRows,
+  profileRows
+) {
+  if (scope === 'app') {
+    return new Set(
+      (profileRows || [])
+        .map((row) => row.userId)
+        .filter(Boolean)
+        .map((id) => String(id))
+    );
+  }
+
+  if ((scope === 'pelada' || scope === 'event') && scopeId) {
+    const confirmed =
+      scope === 'pelada' && typeof collectConfirmedPeladaParticipantUserIds === 'function'
+        ? await collectConfirmedPeladaParticipantUserIds(scopeId)
+        : scope === 'event' && typeof collectConfirmedEventParticipantUserIds === 'function'
+          ? await collectConfirmedEventParticipantUserIds(scopeId)
+          : new Set();
+    const activity = collectAthleteUserIdsFromExploreInputs(performances, voteRows);
+    const roleAthletes = new Set();
+    for (const row of participantRows || []) {
+      const roles = Array.isArray(row.roles) ? row.roles : [];
+      if ((roles.includes('athlete') || roles.includes('goalkeeper')) && row.userId) {
+        roleAthletes.add(String(row.userId));
+      }
+    }
+    const withProfile = await loadAthleteProfileUserIdSet(confirmed);
+    const ids = new Set();
+    for (const id of confirmed) {
+      const key = String(id);
+      if (withProfile.has(key) || roleAthletes.has(key) || activity.has(key)) ids.add(key);
+    }
+    if (!ids.size) {
+      confirmed.forEach((id) => ids.add(String(id)));
+    }
+    return ids;
+  }
+
+  return collectAthleteUserIdsFromExploreInputs(performances, voteRows);
+}
+
 function buildTopAthleteLocationMap(athleteUserIds, users) {
   const athleteSet = athleteUserIds;
   const byState = new Map();
@@ -5201,7 +5336,7 @@ function buildTopAthleteLocationMap(athleteUserIds, users) {
   const byNeighborhood = new Map();
 
   for (const user of users) {
-    if (!user || !user.id || !athleteSet.has(user.id)) continue;
+    if (!user || !user.id || !athleteSet.has(String(user.id))) continue;
     const address = user.get('address') || {};
     const state = normalizeBrazilUfLabel(address.state);
     const city = normalizeLocationLabel(address.city);
@@ -5209,15 +5344,20 @@ function buildTopAthleteLocationMap(athleteUserIds, users) {
     if (state) {
       byState.set(state, (byState.get(state) || 0) + 1);
     }
-    if (state && city) {
-      const cityKey = `${state}::${city}`;
-      if (!byCity.has(cityKey)) byCity.set(cityKey, { state, city, count: 0 });
+    if (city) {
+      const cityKey = `${state || ''}::${city}`;
+      if (!byCity.has(cityKey)) byCity.set(cityKey, { state: state || '', city, count: 0 });
       byCity.get(cityKey).count += 1;
     }
-    if (state && city && neighborhood) {
-      const neighborhoodKey = `${state}::${city}::${neighborhood}`;
+    if (city && neighborhood) {
+      const neighborhoodKey = `${state || ''}::${city}::${neighborhood}`;
       if (!byNeighborhood.has(neighborhoodKey)) {
-        byNeighborhood.set(neighborhoodKey, { state, city, neighborhood, count: 0 });
+        byNeighborhood.set(neighborhoodKey, {
+          state: state || '',
+          city,
+          neighborhood,
+          count: 0,
+        });
       }
       byNeighborhood.get(neighborhoodKey).count += 1;
     }
@@ -5261,11 +5401,11 @@ function buildTopAthleteLocationMap(athleteUserIds, users) {
   return {
     topState: topStateRaw ? { uf: topStateRaw.label, count: topStateRaw.count } : null,
     topCity: topCityRaw
-      ? { uf: topCityRaw.state, city: topCityRaw.city, count: topCityRaw.count }
+      ? { uf: topCityRaw.state || '', city: topCityRaw.city, count: topCityRaw.count }
       : null,
     topNeighborhood: topNeighborhoodRaw
       ? {
-          uf: topNeighborhoodRaw.state,
+          uf: topNeighborhoodRaw.state || '',
           city: topNeighborhoodRaw.city,
           neighborhood: topNeighborhoodRaw.neighborhood,
           count: topNeighborhoodRaw.count,
@@ -5447,10 +5587,14 @@ Parse.Cloud.define('getMuralExploreCuriosities', async (request) => {
   const tallest = pickHeightShowcase(heightSourceRows, 'tallest', createdAtByUserId);
   const shortest = pickHeightShowcase(heightSourceRows, 'shortest', createdAtByUserId);
 
-  const athleteUserIds =
-    scope === 'app'
-      ? new Set(profileRows.map((row) => row.userId).filter(Boolean))
-      : collectAthleteUserIdsFromExploreInputs(performances, voteRows);
+  const athleteUserIds = await resolveExploreMapAthleteUserIds(
+    scope,
+    scopeId,
+    participantRows,
+    performances,
+    voteRows,
+    profileRows
+  );
   const athleteUsers = [];
   const athleteIdList = Array.from(athleteUserIds);
   for (let i = 0; i < athleteIdList.length; i += 100) {

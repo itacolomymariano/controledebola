@@ -4,7 +4,7 @@
     <ion-buttons slot="start">
       <ion-back-button [text]="'common.back' | t" [defaultHref]="'/event/' + eventId + '/mural/media'"></ion-back-button>
     </ion-buttons>
-    <ion-title>Video do evento</ion-title>
+    <ion-title>Vídeo do evento</ion-title>
   </ion-toolbar>
 </ion-header>
 
@@ -22,14 +22,14 @@
 
   @if (!loading && !loadError && dashboard && !dashboard.cloudAvailable) {
     <ion-card color="warning">
-      <ion-card-content>Conteudo de midia indisponivel no momento.</ion-card-content>
+      <ion-card-content>Conteúdo de mídia indisponível no momento.</ion-card-content>
     </ion-card>
   }
 
   @if (!loading && !loadError && dashboard; as dash) {
     @if (dash.cloudAvailable) {
       @if (!dash.highlightVideo) {
-        <ion-note>Nenhum video de melhores momentos publicado ainda.</ion-note>
+        <ion-note>Nenhum vídeo de melhores momentos publicado ainda.</ion-note>
       } @else {
         @let video = dash.highlightVideo;
         <ion-card class="media-article">

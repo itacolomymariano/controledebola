@@ -5,7 +5,7 @@ export type PeladaSport = 'campo' | 'futsal' | 'society' | 'beach';
 export type PeladaStatsConflictSource = 'referee' | 'scout';
 
 export const PELADA_STATS_CONFLICT_SOURCE_LABELS: Record<PeladaStatsConflictSource, string> = {
-  referee: 'Juiz / Arbitro',
+  referee: 'Juiz / Árbitro',
   scout: 'Scout',
 };
 
@@ -44,7 +44,7 @@ export interface Pelada {
 
 export interface PeladaListItem extends Pelada {
   nearby?: boolean;
-  /** Quantidade de eventos ja realizados (com separacao de times salva). */
+  /** Quantidade de eventos ja realizados (com separação de times salva). */
   heldEventCount?: number;
   /** Media de atletas/goleiros confirmados por evento realizado. */
   avgParticipantsPerEvent?: number;

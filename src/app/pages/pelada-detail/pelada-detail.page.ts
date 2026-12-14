@@ -372,8 +372,8 @@ export class PeladaDetailPage implements OnDestroy {
 
   async rejectProfilePresentationRequest(request: ProfilePresentationRequest): Promise<void> {
     const alert = await this.alertCtrl.create({
-      header: 'Recusar solicitacao',
-      message: `Recusar a participacao de ${request.userDisplayName} no evento "${request.eventName}"?`,
+      header: 'Recusar solicitação',
+      message: `Recusar a participação de ${request.userDisplayName} no evento "${request.eventName}"?`,
       buttons: [
         { text: this.i18n.t('common.cancel'), role: 'cancel' },
         {
@@ -484,7 +484,7 @@ export class PeladaDetailPage implements OnDestroy {
     try {
       await this.membershipService.requestMembership(this.peladaId);
       await this.loadMembership();
-      await this.showMessage('Solicitacao enviada ao administrador.');
+      await this.showMessage('Solicitação enviada ao administrador.');
     } catch (error: unknown) {
       await this.showError(
         error instanceof Error ? error.message : this.i18n.t('peladaDetail.error.requestMembership')
@@ -823,10 +823,10 @@ export class PeladaDetailPage implements OnDestroy {
     if (!this.monthlyFees.length) {
       this.monthlyFeesEmptyMessage = this.isAdmin
         ? 'Nenhum socio ativo nesta pelada. Adicione socios na aba Socios.'
-        : 'Nenhuma mensalidade encontrada para voce neste mes.';
+        : 'Nenhuma mensalidade encontrada para você neste mes.';
     } else if ((this.pelada?.monthlyFee ?? 0) <= 0) {
       this.monthlyFeesEmptyMessage =
-        'Valor padrao nao configurado. Informe o valor de cada socio abaixo.';
+        'Valor padrão não configurado. Informe o valor de cada sócio abaixo.';
     } else {
       this.monthlyFeesEmptyMessage = '';
     }
@@ -919,7 +919,7 @@ export class PeladaDetailPage implements OnDestroy {
     try {
       this.pelada = await this.peladaService.getById(this.peladaId);
       if (!this.pelada) {
-        this.errorMessage = 'Pelada nao encontrada.';
+        this.errorMessage = 'Pelada não encontrada.';
         return;
       }
       this.refreshMuralShareContext();
@@ -1208,12 +1208,12 @@ export class PeladaDetailPage implements OnDestroy {
       await this.loadProfilePresentationRequests();
       await this.showMessage(
         action === 'approve'
-          ? 'Participacao aprovada.'
-          : 'Solicitacao recusada.'
+          ? 'Participação aprovada.'
+          : 'Solicitação recusada.'
       );
     } catch (error: unknown) {
       await this.showError(
-        error instanceof Error ? error.message : 'Erro ao processar solicitacao.'
+        error instanceof Error ? error.message : 'Erro ao processar solicitação.'
       );
     } finally {
       this.resolvingRequestId = '';

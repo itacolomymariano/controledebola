@@ -568,7 +568,7 @@
   </ion-card>
   }
 
-  @if (!showPlayfulHero || scope === 'app') {
+  @if (!showPlayfulHero || scope === 'app' || scope === 'event') {
     @if (showPlayfulExtraCards) {
       <app-playful-card tone="times" class="ion-margin-bottom">
         <div class="mural-card-header-row">

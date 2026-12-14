@@ -4,7 +4,7 @@
     <ion-buttons slot="start">
       <ion-back-button [text]="'common.back' | t" [defaultHref]="'/event/' + eventId"></ion-back-button>
     </ion-buttons>
-    <ion-title>Sumula do evento</ion-title>
+    <ion-title>Súmula do evento</ion-title>
   </ion-toolbar>
 </ion-header>
 
@@ -23,7 +23,7 @@
     <div class="sumula-header">
       <h1>{{ board.eventName }}</h1>
       <div class="sumula-meta">
-        <ion-chip color="primary">Sumula</ion-chip>
+        <ion-chip color="primary">Súmula</ion-chip>
         @if (syncLabel) {
           <ion-note [color]="syncStatus === 'error' ? 'danger' : 'medium'">{{ syncLabel }}</ion-note>
         }
@@ -46,7 +46,7 @@
         </div>
       </div>
       <ion-note class="sumula-scoreboard-hint" color="medium">
-        Placar = soma dos gols marcados pelos atletas (gols sofridos de goleiro nao entram).
+        Placar = soma dos gols marcados pelos atletas (gols sofridos de goleiro não entram).
       </ion-note>
     }
 
@@ -58,7 +58,7 @@
         [disabled]="saving || !dirty"
         (click)="saveSumula()"
       >
-        SALVAR SUMULA
+        SALVAR SÚMULA
       </ion-button>
     }
 
@@ -70,7 +70,7 @@
     ></ion-searchbar>
 
     @if (!filteredAthletes.length) {
-      <ion-note>Nenhum atleta confirmado para a sumula.</ion-note>
+      <ion-note>Nenhum atleta confirmado para a súmula.</ion-note>
     } @else {
       @for (section of teamSections; track section.side + section.title) {
         @if (isTeamMatch) {

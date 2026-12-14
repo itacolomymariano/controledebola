@@ -64,19 +64,68 @@ export class AddressGeocodingService {
   private readonly nominatimUrl = 'https://nominatim.openstreetmap.org';
   private readonly photonUrl = 'https://photon.komoot.io';
   private readonly appUserAgent = 'ControleDeBola/1.0 (football app; geocoding)';
+  private searchAbort: AbortController | null = null;
 
   async searchStreet(query: string): Promise<AddressSuggestion[]> {
     const trimmed = query.trim();
     if (trimmed.length < 4) return [];
 
-    try {
-      const photonResults = await this.searchPhoton(trimmed);
-      if (photonResults.length > 0) return photonResults;
-    } catch {
-      // tenta fallback abaixo
-    }
+    this.searchAbort?.abort();
+    const controller = new AbortController();
+    this.searchAbort = controller;
+    const timer = setTimeout(() => controller.abort(), 8000);
 
-    return this.searchNominatim(trimmed);
+    const photon = this.searchPhoton(trimmed, controller.signal).catch(() => [] as AddressSuggestion[]);
+    const nominatim = this.searchNominatim(trimmed, controller.signal).catch(
+      () => [] as AddressSuggestion[]
+    );
+
+    const winner = await new Promise<AddressSuggestion[]>((resolve) => {
+      let pending = 2;
+      let settled = false;
+      const done = (rows: AddressSuggestion[]) => {
+        if (settled) return;
+        settled = true;
+        resolve(rows);
+      };
+      const finish = (rows: AddressSuggestion[]) => {
+        if (settled || controller.signal.aborted) return;
+        if (rows.length > 0) {
+          done(rows);
+          return;
+        }
+        pending -= 1;
+        if (pending === 0) done([]);
+      };
+      controller.signal.addEventListener('abort', () => done([]));
+      photon.then(finish);
+      nominatim.then(finish);
+    });
+
+    clearTimeout(timer);
+    if (this.searchAbort !== controller) return [];
+    return winner;
+  }
+
+  /** CEP a partir de UF, cidade e logradouro (ViaCEP). Mais rápido que uma segunda geocodificação. */
+  async lookupZipByStreet(state: string, city: string, street: string): Promise<string | null> {
+    const uf = state.trim().toUpperCase();
+    const locality = city.trim();
+    const road = street.split(',')[0]?.trim() ?? '';
+    if (uf.length !== 2 || locality.length < 2 || road.length < 3) return null;
+
+    const url = `https://viacep.com.br/ws/${encodeURIComponent(uf)}/${encodeURIComponent(locality)}/${encodeURIComponent(road)}/json/`;
+    const response = await fetch(url);
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as
+      | { erro?: boolean }
+      | Array<{ erro?: boolean; cep?: string; bairro?: string }>;
+    if (!Array.isArray(data) || data.length === 0) return null;
+
+    const usable = data.filter((item) => !item.erro && item.cep);
+    const hit = usable[0];
+    return hit?.cep ? formatZipCode(hit.cep) : null;
   }
 
   async reverseGeocode(latitude: number, longitude: number): Promise<Partial<Address>> {
@@ -117,7 +166,7 @@ export class AddressGeocodingService {
     };
   }
 
-  private async searchPhoton(query: string): Promise<AddressSuggestion[]> {
+  private async searchPhoton(query: string, signal?: AbortSignal): Promise<AddressSuggestion[]> {
     const url = new URL(`${this.photonUrl}/api/`);
     url.searchParams.set('q', `${query}, Brasil`);
     url.searchParams.set('limit', '8');
@@ -125,10 +174,11 @@ export class AddressGeocodingService {
 
     const response = await fetch(url.toString(), {
       headers: { Accept: 'application/json' },
+      signal,
     });
 
     if (!response.ok) {
-      throw new Error('Nao foi possivel buscar enderecos. Tente novamente.');
+      throw new Error('Não foi possível buscar endereços. Tente novamente.');
     }
 
     const data = (await response.json()) as PhotonResponse;
@@ -156,7 +206,7 @@ export class AddressGeocodingService {
     return suggestion?.address ?? {};
   }
 
-  private async searchNominatim(query: string): Promise<AddressSuggestion[]> {
+  private async searchNominatim(query: string, signal?: AbortSignal): Promise<AddressSuggestion[]> {
     const url = new URL(`${this.nominatimUrl}/search`);
     url.searchParams.set('q', `${query}, Brasil`);
     url.searchParams.set('format', 'json');
@@ -170,10 +220,11 @@ export class AddressGeocodingService {
         'Accept-Language': 'pt-BR',
         'User-Agent': this.appUserAgent,
       },
+      signal,
     });
 
     if (!response.ok) {
-      throw new Error('Nao foi possivel buscar enderecos. Tente novamente.');
+      throw new Error('Não foi possível buscar endereços. Tente novamente.');
     }
 
     const results = (await response.json()) as NominatimResult[];

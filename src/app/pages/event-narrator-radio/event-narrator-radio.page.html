@@ -4,7 +4,7 @@
     <ion-buttons slot="start">
       <ion-back-button [text]="'common.back' | t" [defaultHref]="'/event/' + eventId"></ion-back-button>
     </ion-buttons>
-    <ion-title>Radio do narrador</ion-title>
+    <ion-title>Rádio do narrador</ion-title>
   </ion-toolbar>
 </ion-header>
 
@@ -16,13 +16,13 @@
 
   @if (!loading) {
     <ion-note color="medium" class="ion-margin-bottom">
-      Envie narracao e entrevista para o mural do evento. Conteudos anteriores serao substituidos.
+      Envie narração e entrevista para o mural do evento. Conteúdos anteriores serão substituidos.
     </ion-note>
 
     <ion-card class="narrator-section">
       <ion-card-header>
-        <ion-card-title>Narracao de gol</ion-card-title>
-        <ion-card-subtitle>Gravacao de ate 40 segundos</ion-card-subtitle>
+        <ion-card-title>Narração de gol</ion-card-title>
+        <ion-card-subtitle>Gravação de até 40 segundos</ion-card-subtitle>
       </ion-card-header>
       <ion-card-content>
         <ion-item lines="full">
@@ -55,14 +55,14 @@
         <input #narrationFileInput type="file" accept="audio/*" hidden (change)="onNarrationFileSelected($event)" />
         <ion-button expand="block" fill="outline" (click)="narrationFileInput.click()">
           <ion-icon slot="start" name="cloud-upload-outline"></ion-icon>
-          Enviar arquivo de audio
+          Enviar arquivo de áudio
         </ion-button>
         @if (narrationAudioPreviewUrl) {
           <audio controls class="ion-margin-top" [src]="narrationAudioPreviewUrl"></audio>
         }
 
         <ion-button expand="block" class="ion-margin-top" [disabled]="publishingNarration" (click)="publishNarration()">
-          Enviar narracao ao mural
+          Enviar narração ao mural
         </ion-button>
       </ion-card-content>
     </ion-card>
@@ -70,7 +70,7 @@
     <ion-card class="narrator-section">
       <ion-card-header>
         <ion-card-title>Entrevista</ion-card-title>
-        <ion-card-subtitle>Gravacao de ate 50 segundos</ion-card-subtitle>
+        <ion-card-subtitle>Gravação de até 50 segundos</ion-card-subtitle>
       </ion-card-header>
       <ion-card-content>
         <ion-item lines="full">

@@ -102,14 +102,14 @@ export class EventSumulaPage {
     if (this.board?.locked) {
       return this.isTeamMatch
         ? 'Evento encerrado — sumula em consulta para todos os usuarios.'
-        : 'Evento encerrado — sumula em modo consulta para qualquer perfil.';
+        : 'Evento encerrado — súmula em modo consulta para qualquer perfil.';
     }
     if (this.isViewOnly) {
       return this.isTeamMatch
         ? 'Consulta disponivel para todos. Edicao apenas pelo arbitro na faixa de data/hora da sumula.'
-        : 'Fora do periodo de sumula (juiz) — edicao indisponivel. Apos o encerramento do evento, a sumula fica em consulta para todos.';
+        : 'Fora do período de súmula (juiz) — edição indisponivel. Após o encerramento do evento, a súmula fica em consulta para todos.';
     }
-    return 'Sumula em modo consulta.';
+    return 'Súmula em modo consulta.';
   }
 
   get syncLabel(): string {
@@ -243,7 +243,7 @@ export class EventSumulaPage {
       await alert.present();
     } catch (error: unknown) {
       this.syncStatus = 'error';
-      const message = error instanceof Error ? error.message : 'Erro ao salvar sumula.';
+      const message = error instanceof Error ? error.message : 'Erro ao salvar súmula.';
       const alert = await this.alertCtrl.create({
         header: this.i18n.t('common.error'),
         message,
@@ -311,7 +311,7 @@ export class EventSumulaPage {
         return;
       }
       if (board.eventId && board.eventId !== requestedEventId) {
-        throw new Error('A sumula carregada nao corresponde a este evento. Tente novamente.');
+        throw new Error('A súmula carregada não corresponde a este evento. Tente novamente.');
       }
 
       this.board = board;

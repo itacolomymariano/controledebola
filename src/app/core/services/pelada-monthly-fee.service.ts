@@ -103,7 +103,7 @@ export class PeladaMonthlyFeeService {
 
   async generateFeesForMonth(peladaId: string, year: number, month: number): Promise<void> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');
@@ -147,7 +147,7 @@ export class PeladaMonthlyFeeService {
 
   async confirmFee(feeId: string, confirmed: boolean): Promise<PeladaMembershipFee> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const query = new Parse.Query(CLASS);
     query.include(['membership', 'pelada']);
@@ -198,7 +198,7 @@ export class PeladaMonthlyFeeService {
     amount: number
   ): Promise<PeladaMembershipFee> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');
@@ -257,7 +257,7 @@ export class PeladaMonthlyFeeService {
     amount: number
   ): Promise<PeladaMembershipFee> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');

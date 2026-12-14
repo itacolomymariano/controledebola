@@ -66,7 +66,7 @@ export class PeladaService {
 
   async syncAdminDisplayFields(peladaId: string): Promise<Pelada> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const query = new Parse.Query(CLASS);
     query.include('admin');
@@ -122,7 +122,7 @@ export class PeladaService {
 
   async create(payload: CreatePeladaPayload): Promise<Pelada> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para criar uma pelada.');
+    if (!user) throw new Error('Faça login para criar uma pelada.');
 
     const name = payload.name.trim();
     if (!name) throw new Error('Informe o nome da pelada.');
@@ -182,7 +182,7 @@ export class PeladaService {
 
   async update(peladaId: string, payload: UpdatePeladaPayload): Promise<Pelada> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para editar a pelada.');
+    if (!user) throw new Error('Faça login para editar a pelada.');
 
     const query = new Parse.Query(CLASS);
     query.include('admin');
@@ -229,7 +229,7 @@ export class PeladaService {
 
   async updateSettings(peladaId: string, payload: UpdatePeladaSettingsPayload): Promise<Pelada> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login para editar configuracoes.');
+    if (!user) throw new Error('Faça login para editar configuracoes.');
 
     const query = new Parse.Query(CLASS);
     query.include('admin');
@@ -460,7 +460,7 @@ export class PeladaService {
     };
   }
 
-  /** Espelha Cloud `hasSavedTeamSplit`: separacao salva com ao menos um time preenchido. */
+  /** Espelha Cloud `hasSavedTeamSplit`: separação salva com ao menos um time preenchido. */
   private hasSavedTeamSplit(raw: unknown): boolean {
     if (!raw || typeof raw !== 'object') return false;
     const teams = (raw as { teams?: unknown }).teams;

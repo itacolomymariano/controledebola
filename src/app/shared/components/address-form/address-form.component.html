@@ -19,13 +19,15 @@
       labelPlacement="stacked"
       formControlName="streetQuery"
       [placeholder]="'addressForm.streetQueryPlaceholder' | t"
-      (ionInput)="onStreetQueryInput($event)"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
       (ionBlur)="markTouched()"
     ></ion-input>
-    @if (searching) {
-      <ion-spinner slot="end" name="crescent"></ion-spinner>
-    }
   </ion-item>
+  @if (searching) {
+    <ion-note color="medium" class="ion-padding-horizontal">{{ 'addressForm.searching' | t }}</ion-note>
+  }
 
   @if (searchError) {
     <ion-note color="danger" class="ion-padding-horizontal">{{ searchError }}</ion-note>

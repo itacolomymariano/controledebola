@@ -58,7 +58,7 @@ export class EventMuralMediaJournalPage {
     }
 
     const alert = await this.alertCtrl.create({
-      header: 'Participacao incompleta',
+      header: 'Participação incompleta',
       message:
         `Antes de sair, falta informar: ${missing.join(', ')}. ` +
         'Deseja voltar para completar ou sair mesmo assim?',
@@ -109,7 +109,7 @@ export class EventMuralMediaJournalPage {
     this.loadError = '';
     try {
       if (!this.eventId) {
-        this.loadError = 'Evento nao identificado. Volte ao mural e abra a cobertura novamente.';
+        this.loadError = 'Evento não identificado. Volte ao mural e abra a cobertura novamente.';
         this.dashboard = null;
         return;
       }
@@ -118,7 +118,7 @@ export class EventMuralMediaJournalPage {
     } catch (error: unknown) {
       this.loadError = this.eventMediaService.errorMessage(
         error,
-        'Nao foi possivel carregar o jornal do evento.'
+        'Não foi possível carregar o jornal do evento.'
       );
       this.dashboard = null;
       this.reportageShareContext = null;

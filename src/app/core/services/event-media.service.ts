@@ -192,7 +192,7 @@ export class EventMediaService {
     const parseFile = await this.parseFileService.uploadAudio(blob, `${prefix}-${Date.now()}`, mimeType);
     const url = this.parseFileService.getFileUrl(parseFile);
     if (!url) {
-      throw new Error('Nao foi possivel enviar o audio.');
+      throw new Error('Não foi possível enviar o áudio.');
     }
     return url;
   }
@@ -201,7 +201,7 @@ export class EventMediaService {
     const parseFile = await this.parseFileService.uploadImage(file, `${prefix}-${Date.now()}`);
     const url = this.parseFileService.getFileUrl(parseFile);
     if (!url) {
-      throw new Error('Nao foi possivel enviar a imagem.');
+      throw new Error('Não foi possível enviar a imagem.');
     }
     return url;
   }
@@ -210,7 +210,7 @@ export class EventMediaService {
     const parseFile = await this.parseFileService.uploadVideo(file, `${prefix}-${Date.now()}`);
     const url = this.parseFileService.getFileUrl(parseFile);
     if (!url) {
-      throw new Error('Nao foi possivel enviar o video.');
+      throw new Error('Não foi possível enviar o vídeo.');
     }
     return url;
   }
@@ -225,18 +225,18 @@ export class EventMediaService {
         const duration = Number(video.duration || 0);
         URL.revokeObjectURL(url);
         if (!Number.isFinite(duration) || duration <= 0) {
-          reject(new Error('Nao foi possivel ler a duracao do video.'));
+          reject(new Error('Não foi possível ler a duração do vídeo.'));
           return;
         }
         if (duration > HIGHLIGHT_VIDEO_MAX_SECONDS + 0.5) {
-          reject(new Error('O video deve ter no maximo 5 minutos.'));
+          reject(new Error('O vídeo deve ter no máximo 5 minutos.'));
           return;
         }
         resolve(Math.round(duration));
       };
       video.onerror = () => {
         URL.revokeObjectURL(url);
-        reject(new Error('Arquivo de video invalido.'));
+        reject(new Error('Arquivo de vídeo inválido.'));
       };
       video.src = url;
     });

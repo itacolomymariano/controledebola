@@ -34,7 +34,7 @@ export function contrastRatio(backgroundHex: string, foregroundHex: string): num
 const TEXT_DARK = '#111827';
 const TEXT_LIGHT = '#f9fafb';
 
-/** Escolhe preto ou branco com melhor contraste sobre o fundo (minimo ~4.5:1 se possivel). */
+/** Escolhe preto ou branco com melhor contraste sobre o fundo (minimo ~4.5:1 se possível). */
 export function pickReadableTextOn(backgroundHex: string): string {
   const darkRatio = contrastRatio(backgroundHex, TEXT_DARK);
   const lightRatio = contrastRatio(backgroundHex, TEXT_LIGHT);

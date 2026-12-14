@@ -1,0 +1,28 @@
+:host ion-item.rate-question-item {
+  --min-height: auto;
+  height: auto;
+  width: 100%;
+}
+
+.rate-question {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 0;
+}
+
+.rate-question__text {
+  white-space: pre-line;
+  margin: 0 0 6px;
+  line-height: 1.35;
+}
+
+.rate-question__input-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+
+  ion-input {
+    flex: 1;
+  }
+}

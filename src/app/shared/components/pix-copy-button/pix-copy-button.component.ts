@@ -27,7 +27,7 @@ export class PixCopyButtonComponent {
 
     const ok = await copyTextToClipboard(this.text);
     const toast = await this.toastCtrl.create({
-      message: ok ? 'Chave PIX copiada' : 'Nao foi possivel copiar',
+      message: ok ? 'Chave PIX copiada' : 'Não foi possível copiar',
       duration: 2000,
       color: ok ? 'success' : 'danger',
     });

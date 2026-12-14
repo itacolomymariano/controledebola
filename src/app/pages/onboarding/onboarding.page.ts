@@ -1,10 +1,9 @@
 ﻿import { Component } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { formatAppReleaseFullLabel } from '../../core/constants/app-release-display.util';
-import { ParticipationChoice } from '../../core/models/wizard.model';
 import { AppStorageService } from '../../core/services/app-storage.service';
 
-type OnboardingStep = 'welcome' | 'about' | 'participation';
+type OnboardingStep = 'welcome' | 'about';
 
 @Component({
   selector: 'app-onboarding',
@@ -22,16 +21,10 @@ export class OnboardingPage {
     private readonly storage: AppStorageService
   ) {}
 
-  async ionViewWillEnter(): Promise<void> {
+  ionViewWillEnter(): void {
     const stepParam = this.route.snapshot.queryParamMap.get('step');
-    if (stepParam === 'participation' || stepParam === 'about' || stepParam === 'welcome') {
+    if (stepParam === 'about' || stepParam === 'welcome') {
       this.step = stepParam;
-      return;
-    }
-
-    const wizardPath = await this.storage.getWizardPath();
-    if (wizardPath) {
-      this.step = 'participation';
     }
   }
 
@@ -39,25 +32,14 @@ export class OnboardingPage {
     this.step = 'about';
   }
 
-  goToParticipation(): void {
-    this.step = 'participation';
+  async goToRegister(): Promise<void> {
+    await this.router.navigateByUrl('/register');
   }
 
   back(): void {
-    if (this.step === 'participation') {
-      this.step = 'about';
-      return;
-    }
     if (this.step === 'about') {
       this.step = 'welcome';
     }
-  }
-
-  async chooseParticipation(choice: ParticipationChoice): Promise<void> {
-    const path = choice === 'other' ? 'other' : 'athlete';
-    await this.storage.setParticipationChoice(choice);
-    await this.storage.setWizardPath(path);
-    await this.router.navigateByUrl('/register');
   }
 
   async skipToRegister(): Promise<void> {

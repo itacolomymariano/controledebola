@@ -13,8 +13,8 @@ android {
         applicationId "com.minhapelada.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 425
-        versionName "2026.12.03.0425"
+        versionCode 446
+        versionName "2026.12.14.0446"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

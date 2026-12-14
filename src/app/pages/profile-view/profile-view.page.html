@@ -62,7 +62,7 @@
       @if (profile.favoriteProTeam) {
         <ion-item>
           <ion-label>
-            <h3>Time do coracao</h3>
+            <h3>Time do coração</h3>
             <p>{{ profile.favoriteProTeam }}</p>
           </ion-label>
         </ion-item>
@@ -70,7 +70,7 @@
       @if (profile.proFootballIdol) {
         <ion-item>
           <ion-label>
-            <h3>Idolo do futebol profissional</h3>
+            <h3>Ídolo do futebol profissional</h3>
             <p>{{ profile.proFootballIdol }}</p>
           </ion-label>
         </ion-item>
@@ -78,7 +78,7 @@
       @if (profile.amateurFootballIdol) {
         <ion-item>
           <ion-label>
-            <h3>Idolo do futebol amador</h3>
+            <h3>Ídolo do futebol amador</h3>
             <p>{{ profile.amateurFootballIdol }}</p>
           </ion-label>
         </ion-item>
@@ -127,7 +127,7 @@
     @if (coachStats) {
       <ion-card>
         <ion-card-header>
-          <ion-card-title>Operacao como treinador</ion-card-title>
+          <ion-card-title>Operação como treinador</ion-card-title>
         </ion-card-header>
         <ion-card-content>
           <p>Eventos confirmados: {{ coachStats.eventsCount }}</p>
@@ -143,9 +143,9 @@
           <ion-card-title>Confrontos (treinador)</ion-card-title>
         </ion-card-header>
         <ion-card-content>
-          <p>Participacoes: {{ coachTeamMatchRecord.matchesPlayed }}</p>
+          <p>Participações: {{ coachTeamMatchRecord.matchesPlayed }}</p>
           <p>
-            Vitorias / Empates / Derrotas: {{ coachTeamMatchRecord.wins }} /
+            Vitórias / Empates / Derrotas: {{ coachTeamMatchRecord.wins }} /
             {{ coachTeamMatchRecord.draws }} / {{ coachTeamMatchRecord.losses }}
           </p>
           <p>Aproveitamento: {{ coachTeamMatchRecord.winRatePercent | number: '1.1-1' }}%</p>
@@ -162,7 +162,7 @@
           <p>Eventos confirmados: {{ masseurStats.eventsCount }}</p>
           <p>Atendimentos: {{ masseurStats.treatmentsCount }}</p>
           <p>Atletas unicos: {{ masseurStats.uniqueAthletes }}</p>
-          <p>Duracao media: {{ masseurStats.avgDurationMin }} min</p>
+          <p>Duração media: {{ masseurStats.avgDurationMin }} min</p>
         </ion-card-content>
       </ion-card>
     }
@@ -170,11 +170,11 @@
     @if (trainerStats) {
       <ion-card>
         <ion-card-header>
-          <ion-card-title>Preparacao fisica</ion-card-title>
+          <ion-card-title>Preparação física</ion-card-title>
         </ion-card-header>
         <ion-card-content>
           <p>Eventos confirmados: {{ trainerStats.eventsCount }}</p>
-          <p>Sessoes registradas: {{ trainerStats.sessionsCount }}</p>
+          <p>Sessões registradas: {{ trainerStats.sessionsCount }}</p>
           <p>Aquecimentos concluidos: {{ trainerStats.warmupsCompleted }}</p>
           <p>Atletas em eventos: {{ trainerStats.athletesCoachedInEvents }}</p>
           <p>Atletas com personal: {{ trainerStats.personalAthletesCount }}</p>
@@ -192,7 +192,7 @@
             <ion-note>{{ 'profileView.noPeladasYet' | t }}</ion-note>
           }
           @for (item of profile.history.peladas; track item.id) {
-            <p>{{ item.name }} · Pontuacao: {{ formatScore(item.score) }}</p>
+            <p>{{ item.name }} · Pontuação: {{ formatScore(item.score) }}</p>
           }
         </ion-card-content>
       </ion-card>
@@ -208,7 +208,7 @@
             <ion-note>Nenhuma partida registrada ainda.</ion-note>
           }
           @for (item of profile.history.matches; track item.id) {
-            <p>{{ item.name }} · Pontuacao: {{ formatScore(item.score) }}</p>
+            <p>{{ item.name }} · Pontuação: {{ formatScore(item.score) }}</p>
           }
         </ion-card-content>
       </ion-card>
@@ -224,7 +224,7 @@
             <ion-note>Nenhum time registrado ainda.</ion-note>
           }
           @for (item of profile.history.teams; track item.id) {
-            <p>{{ item.name }} · Pontuacao: {{ formatScore(item.score) }}</p>
+            <p>{{ item.name }} · Pontuação: {{ formatScore(item.score) }}</p>
           }
         </ion-card-content>
       </ion-card>

@@ -12,7 +12,7 @@ import { I18nService } from '../../../core/services/i18n.service';
 })
 export class ImagePickerComponent {
   @Input() label = 'Selecionar imagem';
-  @Input() hint = 'Formatos de imagem, ate 5 MB.';
+  @Input() hint = 'Formatos de imagem, até 5 MB.';
   @Input() previewUrl: string | null = null;
   @Input() disabled = false;
 

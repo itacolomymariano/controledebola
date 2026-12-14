@@ -271,7 +271,7 @@
                 }
                 @if (invitation.attendanceMode) {
                   <p>
-                    Assistencia:
+                    Assistência:
                     {{ invitation.attendanceMode === 'remote' ? 'Remota' : 'Presencial' }}
                   </p>
                 }
@@ -288,7 +288,7 @@
                   [disabled]="updatingInvitationId === invitation.objectId"
                   (click)="confirmRemotePresence(invitation)"
                 >
-                  Confirmar assistencia remota
+                  Confirmar assistência remota
                 </ion-button>
               }
 
@@ -318,12 +318,12 @@
                   [disabled]="updatingInvitationId === invitation.objectId"
                   (click)="confirmPresence(invitation)"
                 >
-                  Confirmar presenca
+                  Confirmar presença
                 </ion-button>
               } @else if (invitation.presenceConfirmed) {
                 <ion-item>
                   <ion-label class="ion-text-wrap">
-                    <p>Chegada/assistencia: {{ formatDate(invitation.arrivalAt!) }}</p>
+                    <p>Chegada/assistência: {{ formatDate(invitation.arrivalAt!) }}</p>
                   </ion-label>
                   @if (invitation.attendanceMode !== 'remote') {
                     <ion-toggle

@@ -1,5 +1,13 @@
+:host {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+
 .birth-date-picker {
   margin-bottom: 8px;
+  width: 100%;
 }
 
 .field-label {
@@ -12,12 +20,27 @@
 .select-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  gap: 8px;
   padding: 0 8px;
 }
 
 .select-item {
-  --padding-start: 4px;
-  --inner-padding-end: 4px;
-  --min-height: 72px;
+  --padding-start: 8px;
+  --inner-padding-end: 8px;
+  --min-height: auto;
+  width: 100%;
+  overflow: visible;
+
+  ion-select {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  ion-select::part(text),
+  ion-select::part(placeholder) {
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: unset;
+    line-height: 1.3;
+  }
 }

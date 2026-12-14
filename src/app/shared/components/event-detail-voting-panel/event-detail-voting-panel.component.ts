@@ -58,7 +58,7 @@ export class EventDetailVotingPanelComponent {
 
   participantTeamLabel(participant: EventRegistrationListItem): string {
     const fromSide = teamSideLabel(participant.teamSide, this.homeTeamName, this.awayTeamName);
-    return participant.teamName?.trim() || fromSide || 'Time nao definido';
+    return participant.teamName?.trim() || fromSide || 'Time não definido';
   }
 
   showTeamForParticipant(participant: EventRegistrationListItem): boolean {

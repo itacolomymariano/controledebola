@@ -4,6 +4,7 @@ import { Address } from '../models/address.model';
 import { PeladaParticipant } from '../models/pelada-participant.model';
 import {
   emptyMuralParticipantLocationStats,
+  MuralLocationMember,
   MuralParticipantLocationStats,
 } from '../models/mural-participant-stats.model';
 import { MuralScope } from '../models/mural.model';
@@ -51,6 +52,7 @@ export class MuralParticipantStatsService {
     const byState = new Map<string, number>();
     const byCity = new Map<string, number>();
     const byNeighborhood = new Map<string, number>();
+    const members: MuralLocationMember[] = [];
     let total = 0;
 
     for (const participant of participants) {
@@ -66,6 +68,15 @@ export class MuralParticipantStatsService {
       if (stats.neighborhood) {
         byNeighborhood.set(stats.neighborhood, (byNeighborhood.get(stats.neighborhood) ?? 0) + 1);
       }
+      members.push({
+        userId: participant.userId,
+        apelido: participant.apelido || participant.userName || 'Participante',
+        avatarUrl: participant.avatarUrl,
+        primaryPosition: participant.profileLabel || '',
+        age: this.ageFromBirthDate(participant.birthDate),
+        city: stats.city || '',
+        neighborhood: stats.neighborhood || '',
+      });
     }
 
     const sortList = (map: Map<string, number>) =>
@@ -78,7 +89,21 @@ export class MuralParticipantStatsService {
       byState: includeState ? sortList(byState) : [],
       byCity: sortList(byCity),
       byNeighborhood: sortList(byNeighborhood),
+      members,
     };
+  }
+
+  private ageFromBirthDate(birthDate?: Date): number | null {
+    if (!birthDate) return null;
+    const date = birthDate instanceof Date ? birthDate : new Date(birthDate);
+    if (Number.isNaN(date.getTime())) return null;
+    const today = new Date();
+    let age = today.getFullYear() - date.getFullYear();
+    const monthDiff = today.getMonth() - date.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < date.getDate())) {
+      age -= 1;
+    }
+    return age;
   }
 
   private addressCounts(
@@ -114,11 +139,27 @@ export class MuralParticipantStatsService {
             .map((item) => ({ label: String(item.label), count: Number(item.count) || 0 }))
         : [];
 
+    const rawMembers = (raw as MuralParticipantLocationStats).members;
+    const members = Array.isArray(rawMembers)
+      ? rawMembers
+          .filter((item) => item?.userId)
+          .map((item) => ({
+            userId: String(item.userId),
+            apelido: String(item.apelido || 'Participante'),
+            avatarUrl: item.avatarUrl ? String(item.avatarUrl) : undefined,
+            primaryPosition: item.primaryPosition ? String(item.primaryPosition) : '',
+            age: item.age == null || Number.isNaN(Number(item.age)) ? null : Number(item.age),
+            city: String(item.city || ''),
+            neighborhood: String(item.neighborhood || ''),
+          }))
+      : [];
+
     return {
       total: Number(raw.total) || 0,
       byState: normalizeList(raw.byState),
       byCity: normalizeList(raw.byCity),
       byNeighborhood: normalizeList(raw.byNeighborhood),
+      members,
     };
   }
 }

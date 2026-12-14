@@ -2,9 +2,10 @@ import { Component, OnInit, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar } from '@capacitor/status-bar';
-import { ActionSheetController, AlertController, MenuController, ToastController } from '@ionic/angular';
+import { ActionSheetController, AlertController, LoadingController, MenuController, ToastController } from '@ionic/angular';
 import Parse from 'parse';
 import { parseErrorMessage } from './core/utils/parse-error.util';
+import { PasswordPromptService } from './core/services/password-prompt.service';
 import { AppInviteShareService } from './core/services/app-invite-share.service';
 import { ContentModerationService } from './core/services/content-moderation.service';
 import { AuthService } from './core/services/auth.service';
@@ -30,6 +31,7 @@ export class AppComponent implements OnInit {
   pushToggleBusy = false;
   inviteShareBusy = false;
   platformModerator = false;
+  loggedIn = false;
 
   constructor(
     private readonly pushNotificationService: PushNotificationService,
@@ -39,13 +41,15 @@ export class AppComponent implements OnInit {
     private readonly router: Router,
     private readonly toastCtrl: ToastController,
     private readonly alertCtrl: AlertController,
+    private readonly loadingCtrl: LoadingController,
     private readonly actionSheetCtrl: ActionSheetController,
     private readonly auth: AuthService,
     private readonly i18n: I18nService,
     private readonly appGuide: AppGuideService,
     private readonly wizardTour: WizardTourService,
     private readonly biometric: BiometricUnlockService,
-    private readonly moderation: ContentModerationService
+    private readonly moderation: ContentModerationService,
+    private readonly passwordPrompt: PasswordPromptService
   ) {}
 
   ngOnInit(): void {
@@ -67,7 +71,8 @@ export class AppComponent implements OnInit {
   }
 
   async onMenuWillOpen(): Promise<void> {
-    if (!Parse.User.current()) {
+    this.loggedIn = !!Parse.User.current();
+    if (!this.loggedIn) {
       this.pushNotificationsEnabled = false;
       this.platformModerator = false;
       return;
@@ -93,7 +98,7 @@ export class AppComponent implements OnInit {
     if (!Parse.User.current()) {
       this.pushNotificationsEnabled = false;
       const toast = await this.toastCtrl.create({
-        message: 'Faca login para alterar as notificacoes.',
+        message: 'Faça login para alterar as notificações.',
         duration: 2500,
         color: 'warning',
       });
@@ -107,7 +112,7 @@ export class AppComponent implements OnInit {
     try {
       await this.pushNotificationService.setPushEnabledPreference(checked);
       const toast = await this.toastCtrl.create({
-        message: checked ? 'Notificacoes ativadas.' : 'Notificacoes desativadas.',
+        message: checked ? 'Notificacoes ativadas.' : 'Notificações desativadas.',
         duration: 2200,
         color: 'success',
       });
@@ -115,7 +120,7 @@ export class AppComponent implements OnInit {
     } catch (error: unknown) {
       this.pushNotificationsEnabled = previous;
       const toast = await this.toastCtrl.create({
-        message: parseErrorMessage(error) || 'Nao foi possivel alterar as notificacoes.',
+        message: parseErrorMessage(error) || 'Não foi possível alterar as notificações.',
         duration: 3200,
         color: 'danger',
       });
@@ -193,6 +198,25 @@ export class AppComponent implements OnInit {
     this.appGuide.openManual();
   }
 
+  async deleteAccountFromMenu(): Promise<void> {
+    await this.menuCtrl.close('app-menu');
+    const intro = await this.alertCtrl.create({
+      header: this.i18n.t('profile.deleteAccount'),
+      message: this.i18n.t('accountEdit.deleteIntroMessage'),
+      buttons: [
+        { text: this.i18n.t('common.cancel'), role: 'cancel' },
+        {
+          text: this.i18n.t('accountEdit.continue'),
+          role: 'destructive',
+          handler: () => {
+            void this.confirmAccountDeletion();
+          },
+        },
+      ],
+    });
+    await intro.present();
+  }
+
   async logoutFromMenu(): Promise<void> {
     await this.menuCtrl.close('app-menu');
     const alert = await this.alertCtrl.create({
@@ -210,6 +234,53 @@ export class AppComponent implements OnInit {
       ],
     });
     await alert.present();
+  }
+
+  private async confirmAccountDeletion(): Promise<void> {
+    await this.passwordPrompt.ask({
+      header: this.i18n.t('accountEdit.deleteConfirmHeader'),
+      message: this.i18n.t('accountEdit.deleteConfirmMessage'),
+      placeholder: this.i18n.t('accountEdit.deletePasswordPlaceholder'),
+      cancelLabel: this.i18n.t('common.cancel'),
+      confirmLabel: this.i18n.t('accountEdit.deleteConfirmButton'),
+      onSubmit: (password) => this.doDeleteAccount(password),
+    });
+  }
+
+  private async doDeleteAccount(password: string): Promise<boolean> {
+    if (!password.trim()) {
+      const alert = await this.alertCtrl.create({
+        header: this.i18n.t('common.error'),
+        message: this.i18n.t('accountEdit.deletePasswordRequired'),
+        buttons: [this.i18n.t('common.ok')],
+      });
+      await alert.present();
+      return false;
+    }
+
+    const loading = await this.loadingCtrl.create({ message: this.i18n.t('accountEdit.deletingAccount') });
+    await loading.present();
+    try {
+      await this.auth.deleteAccount(password);
+      const done = await this.alertCtrl.create({
+        header: this.i18n.t('accountEdit.deletedHeader'),
+        message: this.i18n.t('accountEdit.deletedMessage'),
+        buttons: [this.i18n.t('common.ok')],
+      });
+      await done.present();
+      await this.router.navigateByUrl('/login', { replaceUrl: true });
+      return true;
+    } catch (error: unknown) {
+      const alert = await this.alertCtrl.create({
+        header: this.i18n.t('common.error'),
+        message: parseErrorMessage(error),
+        buttons: [this.i18n.t('common.ok')],
+      });
+      await alert.present();
+      return false;
+    } finally {
+      await loading.dismiss();
+    }
   }
 
   private async doLogout(): Promise<void> {

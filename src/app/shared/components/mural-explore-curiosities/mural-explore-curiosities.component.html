@@ -5,12 +5,38 @@
 } @else if (!data) {
   <ion-note color="medium" class="ion-padding-horizontal">{{ 'mural.explore.loadFailed' | t }}</ion-note>
 } @else if (data) {
-  <h3 class="mural-explore-section-title">{{ 'mural.explore.sectionGoals' | t }}</h3>
-  @for (card of goalCards; track card.ruleKey; let i = $index) {
-    <ng-container
-      *ngTemplateOutlet="showcaseCard; context: { card: card, entry: card.getEntry(data), index: i }"
-    ></ng-container>
-  }
+  @if (goalsOpen) {
+    <div class="mural-explore-back">
+      <ion-button fill="outline" size="small" (click)="closeGoals()">
+        <ion-icon slot="start" name="chevron-back-outline" aria-hidden="true"></ion-icon>
+        {{ 'common.back' | t }}
+      </ion-button>
+      <h3 class="mural-explore-section-title">{{ 'mural.explore.sectionGoals' | t }}</h3>
+    </div>
+    @for (card of goalCards; track card.ruleKey; let i = $index) {
+      <ng-container
+        *ngTemplateOutlet="showcaseCard; context: { card: card, entry: card.getEntry(data), index: i }"
+      ></ng-container>
+    }
+  } @else {
+    @if (playfulChrome) {
+      <app-playful-card
+        tone="confrontos"
+        class="ion-margin-bottom"
+        [interactive]="true"
+        (activate)="openGoals()"
+      >
+        <h2 class="mural-playful-ranking__title">{{ 'mural.explore.sectionGoals' | t }}</h2>
+        <p class="mural-filter-line">{{ 'mural.explore.sectionGoalsHint' | t }}</p>
+      </app-playful-card>
+    } @else {
+      <ion-card button class="ion-margin-bottom" (click)="openGoals()">
+        <ion-card-header>
+          <ion-card-title>{{ 'mural.explore.sectionGoals' | t }}</ion-card-title>
+          <ion-card-subtitle>{{ 'mural.explore.sectionGoalsHint' | t }}</ion-card-subtitle>
+        </ion-card-header>
+      </ion-card>
+    }
 
   <h3 class="mural-explore-section-title ion-margin-top">{{ 'mural.explore.sectionAge' | t }}</h3>
   @for (card of voteAgeCards; track card.ruleKey; let i = $index) {
@@ -37,6 +63,7 @@
   <ng-container
     *ngTemplateOutlet="mapNeighborhoodCard"
   ></ng-container>
+  }
 }
 
 <ng-template #mapStateCard>
@@ -103,7 +130,7 @@
         ></app-mural-share-button>
       </div>
       @if (data?.athleteMap?.topCity; as row) {
-        <p><strong>{{ row.city }} ({{ row.uf }})</strong> — {{ mapAthleteCount(row.count) }}</p>
+        <p><strong>{{ row.city }}@if (row.uf) { ({{ row.uf }}) }</strong> — {{ mapAthleteCount(row.count) }}</p>
       } @else {
         <ion-note color="medium">{{ 'mural.explore.noData' | t }}</ion-note>
       }
@@ -122,7 +149,7 @@
       </ion-card-header>
       <ion-card-content>
         @if (data?.athleteMap?.topCity; as row) {
-          <p><strong>{{ row.city }} ({{ row.uf }})</strong> — {{ mapAthleteCount(row.count) }}</p>
+          <p><strong>{{ row.city }}@if (row.uf) { ({{ row.uf }}) }</strong> — {{ mapAthleteCount(row.count) }}</p>
         } @else {
           <ion-note color="medium">{{ 'mural.explore.noData' | t }}</ion-note>
         }
@@ -144,7 +171,7 @@
       </div>
       @if (data?.athleteMap?.topNeighborhood; as row) {
         <p>
-          <strong>{{ row.neighborhood }}</strong> — {{ row.city }} ({{ row.uf }}) —
+          <strong>{{ row.neighborhood }}</strong> — {{ row.city }}@if (row.uf) { ({{ row.uf }}) } —
           {{ mapAthleteCount(row.count) }}
         </p>
       } @else {
@@ -166,7 +193,7 @@
       <ion-card-content>
         @if (data?.athleteMap?.topNeighborhood; as row) {
           <p>
-            <strong>{{ row.neighborhood }}</strong> — {{ row.city }} ({{ row.uf }}) —
+            <strong>{{ row.neighborhood }}</strong> — {{ row.city }}@if (row.uf) { ({{ row.uf }}) } —
             {{ mapAthleteCount(row.count) }}
           </p>
         } @else {

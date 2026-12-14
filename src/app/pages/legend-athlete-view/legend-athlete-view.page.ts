@@ -57,15 +57,15 @@ export class LegendAthleteViewPage {
     this.athlete = null;
     try {
       if (!id.trim()) {
-        this.errorMessage = 'Atleta lenda nao encontrado.';
+        this.errorMessage = 'Atleta lenda não encontrado.';
         return;
       }
       this.athlete = await this.legendService.getAthlete(id);
       if (!this.athlete) {
-        this.errorMessage = 'Atleta lenda nao encontrado.';
+        this.errorMessage = 'Atleta lenda não encontrado.';
       }
     } catch {
-      this.errorMessage = 'Nao foi possivel carregar o perfil da lenda.';
+      this.errorMessage = 'Não foi possível carregar o perfil da lenda.';
     } finally {
       this.loading = false;
     }

@@ -41,6 +41,7 @@ export class MuralExploreCuriositiesComponent implements OnInit, OnChanges, OnDe
 
   loading = false;
   data: MuralExploreCuriosities | null = null;
+  goalsOpen = false;
   private localeSub?: Subscription;
 
   cardTone(index = 0) {
@@ -135,6 +136,16 @@ export class MuralExploreCuriositiesComponent implements OnInit, OnChanges, OnDe
     return this.i18n.t(key, { count });
   }
 
+  openGoals(): void {
+    this.goalsOpen = true;
+    this.cdr.markForCheck();
+  }
+
+  closeGoals(): void {
+    this.goalsOpen = false;
+    this.cdr.markForCheck();
+  }
+
   ngOnInit(): void {
     void this.reload();
   }
@@ -158,6 +169,7 @@ export class MuralExploreCuriositiesComponent implements OnInit, OnChanges, OnDe
 
   private async reload(): Promise<void> {
     this.loading = true;
+    this.goalsOpen = false;
     this.cdr.markForCheck();
     try {
       this.data = await this.muralService.loadExploreCuriosities(

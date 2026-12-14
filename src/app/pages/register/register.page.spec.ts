@@ -26,7 +26,7 @@ describe('RegisterPage', () => {
           useValue: {
             getRegisterDraft: jasmine.createSpy('getRegisterDraft').and.resolveTo(null),
             setRegisterDraft: jasmine.createSpy('setRegisterDraft').and.resolveTo(undefined),
-            getWizardPath: jasmine.createSpy('getWizardPath').and.resolveTo(null),
+            isOnboardingComplete: jasmine.createSpy('isOnboardingComplete').and.resolveTo(true),
           },
         },
         { provide: BiometricUnlockService, useValue: {} },

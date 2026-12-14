@@ -49,7 +49,7 @@ export class PeladaCotinhaService {
 
   async create(peladaId: string, payload: CreateCotinhaPayload): Promise<PeladaCotinha> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');
@@ -93,7 +93,7 @@ export class PeladaCotinhaService {
 
   async addPayment(payload: CreateCotinhaPaymentPayload): Promise<PeladaCotinhaPayment> {
     const currentUser = Parse.User.current();
-    if (!currentUser) throw new Error('Faca login.');
+    if (!currentUser) throw new Error('Faça login.');
 
     const cotinhaQuery = new Parse.Query(COTINHA_CLASS);
     cotinhaQuery.include('pelada');
@@ -142,7 +142,7 @@ export class PeladaCotinhaService {
     payload: UpdateCotinhaPaymentPayload
   ): Promise<PeladaCotinhaPayment> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const query = new Parse.Query(PAYMENT_CLASS);
     query.include(['user', 'cotinha']);
@@ -186,7 +186,7 @@ export class PeladaCotinhaService {
 
   async deletePayment(paymentId: string): Promise<void> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const query = new Parse.Query(PAYMENT_CLASS);
     query.include(['cotinha']);
@@ -203,7 +203,7 @@ export class PeladaCotinhaService {
 
   async confirmPayment(paymentId: string, confirmed: boolean): Promise<PeladaCotinhaPayment> {
     const user = Parse.User.current();
-    if (!user) throw new Error('Faca login.');
+    if (!user) throw new Error('Faça login.');
 
     const query = new Parse.Query(PAYMENT_CLASS);
     query.include(['user', 'cotinha']);
@@ -240,7 +240,7 @@ export class PeladaCotinhaService {
   private async assertAdminForPayment(payment: Parse.Object, user: Parse.User): Promise<string> {
     const cotinha = payment.get('cotinha') as Parse.Object;
     const peladaId = (cotinha.get('pelada') as Parse.Object)?.id;
-    if (!peladaId) throw new Error('Cotinha invalida.');
+    if (!peladaId) throw new Error('Cotinha inválida.');
 
     const peladaQuery = new Parse.Query('Pelada');
     peladaQuery.include('admin');

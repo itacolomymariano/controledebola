@@ -75,29 +75,37 @@
         }
       </ion-select>
     </ion-item>
-    <ion-item>
-      <ion-input
-        class="form-label-wrap"
-        [label]="'athleteProfile.peladaRate' | t"
-        labelPlacement="stacked"
-        type="number"
-        min="0"
-        step="0.01"
-        formControlName="peladaRate"
-      ></ion-input>
-      <app-field-help slot="end" textKey="athleteProfile.hint.peladaRate"></app-field-help>
+    <ion-item class="rate-question-item" lines="none">
+      <div class="rate-question">
+        <p class="rate-question__text">{{ 'athleteProfile.peladaRate' | t }}</p>
+        <div class="rate-question__input-row">
+          <ion-input
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="peladaRate"
+            placeholder="R$"
+            [attr.aria-label]="'athleteProfile.peladaRate' | t"
+          ></ion-input>
+          <app-field-help textKey="athleteProfile.hint.peladaRate"></app-field-help>
+        </div>
+      </div>
     </ion-item>
-    <ion-item>
-      <ion-input
-        class="form-label-wrap"
-        [label]="'athleteProfile.teamMatchRate' | t"
-        labelPlacement="stacked"
-        type="number"
-        min="0"
-        step="0.01"
-        formControlName="teamMatchRate"
-      ></ion-input>
-      <app-field-help slot="end" textKey="athleteProfile.hint.teamMatchRate"></app-field-help>
+    <ion-item class="rate-question-item" lines="none">
+      <div class="rate-question">
+        <p class="rate-question__text">{{ 'athleteProfile.teamMatchRate' | t }}</p>
+        <div class="rate-question__input-row">
+          <ion-input
+            type="number"
+            min="0"
+            step="0.01"
+            formControlName="teamMatchRate"
+            placeholder="R$"
+            [attr.aria-label]="'athleteProfile.teamMatchRate' | t"
+          ></ion-input>
+          <app-field-help textKey="athleteProfile.hint.teamMatchRate"></app-field-help>
+        </div>
+      </div>
     </ion-item>
   }
 </ng-container>

@@ -35,30 +35,8 @@ export class SplashPage implements OnInit {
       const sessionValid = await sessionCheck;
 
       if (sessionValid) {
-        if (await this.storage.isProfileWizardComplete()) {
-          await minSplash;
-          await this.router.navigateByUrl('/tabs/home', { replaceUrl: true });
-          void this.postAuthNav.syncProfileWizardForCurrentUser();
-          return;
-        }
-
-        const wizardPath = await this.storage.getWizardPath();
-        if (!wizardPath) {
-          await minSplash;
-          void this.postAuthNav.syncProfileWizardForCurrentUser();
-          await this.router.navigateByUrl('/tabs/home', { replaceUrl: true });
-          return;
-        }
-
-        await this.postAuthNav.syncProfileWizardForCurrentUser();
         await minSplash;
-
-        if (await this.storage.needsProfileSetup()) {
-          await this.router.navigateByUrl('/profile-setup', { replaceUrl: true });
-          return;
-        }
-
-        await this.router.navigateByUrl('/tabs/home', { replaceUrl: true });
+        await this.postAuthNav.navigateAfterAuth();
         return;
       }
     } catch {

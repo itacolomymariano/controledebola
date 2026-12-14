@@ -6,7 +6,7 @@
         <ion-icon name="arrow-back-outline" slot="icon-only"></ion-icon>
       </ion-button>
     </ion-buttons>
-    <ion-title>Preparacao fisica</ion-title>
+    <ion-title>Preparação física</ion-title>
   </ion-toolbar>
 </ion-header>
 
@@ -20,10 +20,10 @@
 
   @if (!loading && event) {
     <h1>{{ event.name }}</h1>
-    <p>Plano pre-jogo, aquecimento e atletas presentes na sessao.</p>
+    <p>Plano pre-jogo, aquecimento e atletas presentes na sessão.</p>
     @if (!canEditPreparation) {
       <ion-note color="warning" class="ion-padding-horizontal">
-        O evento ja iniciou — preparacao fisica em modo consulta.
+        O evento já iniciou — preparação física em modo consulta.
       </ion-note>
     }
 

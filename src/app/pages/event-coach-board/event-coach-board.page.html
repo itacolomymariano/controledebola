@@ -20,11 +20,11 @@
 
   @if (!loading && event) {
     <h1>{{ event.name }}</h1>
-    <p>Checklist de orientacao, notas taticas e escala sugerida por time.</p>
+    <p>Checklist de orientação, notas taticas e escala sugerida por time.</p>
 
     <form [formGroup]="form" (ngSubmit)="submit()">
       <ion-list-header>
-        <ion-label>Checklist de orientacao</ion-label>
+        <ion-label>Checklist de orientação</ion-label>
       </ion-list-header>
       <ion-list>
         <ion-item>
@@ -97,7 +97,7 @@
 
       @if (athletes.length) {
         <ion-note class="ion-padding-horizontal">
-          Atletas confirmados disponiveis: {{ athletes.length }}
+          Atletas confirmados disponíveis: {{ athletes.length }}
         </ion-note>
       }
 

@@ -1,17 +1,20 @@
-﻿<ion-content class="ion-padding splash-content cb-playful-ion-content" fullscreen>
-  <app-playful-page>
-    <app-playful-card tone="surface" class="splash-card">
-      <div class="splash-center">
+﻿<ion-content class="splash-content" fullscreen>
+  <div class="splash-shell">
+    <section class="splash-hero" [attr.aria-label]="'splash.title' | t">
+      <div class="splash-hero__waves" aria-hidden="true"></div>
+      <div class="splash-hero__ball" aria-hidden="true"></div>
+      <div class="splash-hero__inner">
         <img
           src="assets/icon/logo_controle_de_bola.png"
-          alt="Controle de Bola"
-          class="splash-icon"
+          [attr.alt]="'splash.title' | t"
+          class="splash-logo"
         />
         <h1>{{ 'splash.title' | t }}</h1>
-        <p>{{ 'splash.tagline' | t }}</p>
+        <p class="splash-tagline">{{ 'splash.tagline' | t }}</p>
         <p class="splash-version">{{ appVersion }}</p>
         <ion-spinner name="crescent"></ion-spinner>
       </div>
-    </app-playful-card>
-  </app-playful-page>
+    </section>
+    <div class="splash-footer-wave" aria-hidden="true"></div>
+  </div>
 </ion-content>

@@ -136,7 +136,7 @@ export class AthleteProfileHiringPage {
 
     const alert = await this.alertCtrl.create({
       header: 'Salvo',
-      message: 'Preferencias de contratacao atualizadas.',
+      message: 'Preferencias de contratação atualizadas.',
       buttons: ['OK'],
     });
     await alert.present();

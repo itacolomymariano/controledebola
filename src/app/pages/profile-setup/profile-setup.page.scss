@@ -31,9 +31,10 @@
   border: 2px solid var(--ion-color-primary);
 }
 
-.setup-role-card-selected .cb-playful-card__inner {
+.setup-role-card-selected {
   outline: 2px solid var(--ion-color-primary);
   outline-offset: 2px;
+  border-radius: var(--cb-playful-radius, 18px);
 }
 
 .setup-role-card-title {

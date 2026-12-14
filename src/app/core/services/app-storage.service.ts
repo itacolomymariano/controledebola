@@ -15,6 +15,8 @@ import { ParticipationChoice, WizardPath } from '../models/wizard.model';
 
 /** Rascunho do profile-setup (parcial). */
 export interface ProfileSetupDraft {
+  setupPhase?: string;
+  pickList?: 'featured' | 'others';
   wizardPath?: WizardPath | null;
   otherStep?: string;
   selectedRole?: string | null;
@@ -168,8 +170,7 @@ export class AppStorageService {
   }
 
   async needsProfileSetup(): Promise<boolean> {
-    if (await this.isProfileWizardComplete()) return false;
-    return (await this.getWizardPath()) !== null;
+    return !(await this.isProfileWizardComplete());
   }
 
   async getLocale(): Promise<AppLocale | null> {

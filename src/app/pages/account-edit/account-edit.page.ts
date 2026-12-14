@@ -12,6 +12,7 @@ import { MIN_PASSWORD_LENGTH } from '../../core/constants/auth.constants';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { parseErrorMessage } from '../../core/utils/parse-error.util';
+import { PasswordPromptService } from '../../core/services/password-prompt.service';
 import { birthDateToIsoString, parseBirthDateIso } from '../../core/utils/birth-date.util';
 import { consumeLegendFormReturnState } from '../../core/utils/legend-form-navigation.util';
 
@@ -106,7 +107,8 @@ export class AccountEditPage implements OnInit, OnDestroy {
     private readonly loadingCtrl: LoadingController,
     private readonly alertCtrl: AlertController,
     private readonly cdr: ChangeDetectorRef,
-    private readonly i18n: I18nService
+    private readonly i18n: I18nService,
+    private readonly passwordPrompt: PasswordPromptService
   ) {}
 
   private t(key: string, params?: Record<string, string | number>): string {
@@ -255,35 +257,20 @@ export class AccountEditPage implements OnInit, OnDestroy {
   }
 
   private async confirmAccountDeletion(): Promise<void> {
-    const alert = await this.alertCtrl.create({
+    await this.passwordPrompt.ask({
       header: this.t('accountEdit.deleteConfirmHeader'),
       message: this.t('accountEdit.deleteConfirmMessage'),
-      inputs: [
-        {
-          name: 'password',
-          type: 'password',
-          placeholder: this.t('accountEdit.deletePasswordPlaceholder'),
-        },
-      ],
-      buttons: [
-        { text: this.t('eventDetail.alert.cancel'), role: 'cancel' },
-        {
-          text: this.t('accountEdit.deleteConfirmButton'),
-          role: 'destructive',
-          handler: (data) => {
-            void this.doDeleteAccount(String(data?.password || ''));
-            return false;
-          },
-        },
-      ],
+      placeholder: this.t('accountEdit.deletePasswordPlaceholder'),
+      cancelLabel: this.t('eventDetail.alert.cancel'),
+      confirmLabel: this.t('accountEdit.deleteConfirmButton'),
+      onSubmit: (password) => this.doDeleteAccount(password),
     });
-    await alert.present();
   }
 
-  private async doDeleteAccount(password: string): Promise<void> {
+  private async doDeleteAccount(password: string): Promise<boolean> {
     if (!password.trim()) {
       await this.showError(this.t('accountEdit.deletePasswordRequired'));
-      return;
+      return false;
     }
 
     const loading = await this.loadingCtrl.create({ message: this.t('accountEdit.deletingAccount') });
@@ -297,8 +284,10 @@ export class AccountEditPage implements OnInit, OnDestroy {
       });
       await done.present();
       await this.router.navigateByUrl('/login', { replaceUrl: true });
+      return true;
     } catch (error: unknown) {
       await this.showError(parseErrorMessage(error));
+      return false;
     } finally {
       await loading.dismiss();
     }

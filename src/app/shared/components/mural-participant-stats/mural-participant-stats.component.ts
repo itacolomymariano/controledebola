@@ -1,6 +1,10 @@
 import { Component, Input } from '@angular/core';
 import { I18nService } from '../../../core/services/i18n.service';
-import { MuralLocationCount, MuralParticipantLocationStats } from '../../../core/models/mural-participant-stats.model';
+import {
+  MuralLocationCount,
+  MuralLocationMember,
+  MuralParticipantLocationStats,
+} from '../../../core/models/mural-participant-stats.model';
 import { MuralShareContext } from '../../../core/models/mural-share.model';
 import { MuralScope } from '../../../core/models/mural.model';
 import {
@@ -13,6 +17,7 @@ import { muralPlayfulToneByIndex } from '../../../core/utils/mural-playful-tone.
 import { PlayfulCardTone } from '../playful-card/playful-card.component';
 
 type ParticipantStatsLevel = 'states' | 'cities' | 'neighborhoods';
+type FlatPeopleSource = 'city' | 'neighborhood';
 
 interface ParticipantStatsCard {
   label: string;
@@ -43,6 +48,8 @@ export class MuralParticipantStatsComponent {
   selectedState = '';
   selectedCity = '';
   neighborhoodsExpanded = false;
+  flatPeopleSource: FlatPeopleSource | null = null;
+  selectedPlaceLabel = '';
 
   get useDrilldown(): boolean {
     if (this.scope === 'app') return true;
@@ -105,6 +112,30 @@ export class MuralParticipantStatsComponent {
       count: row.count,
       subLine: '',
     }));
+  }
+
+  get flatPeople(): MuralLocationMember[] {
+    const members = this.stats?.members ?? [];
+    if (!this.flatPeopleSource || !this.selectedPlaceLabel) return [];
+    if (this.flatPeopleSource === 'city') {
+      return members.filter((member) => member.city === this.selectedPlaceLabel);
+    }
+    return members.filter((member) => member.neighborhood === this.selectedPlaceLabel);
+  }
+
+  openCityPeople(label: string): void {
+    this.flatPeopleSource = 'city';
+    this.selectedPlaceLabel = label;
+  }
+
+  openNeighborhoodPeople(label: string): void {
+    this.flatPeopleSource = 'neighborhood';
+    this.selectedPlaceLabel = label;
+  }
+
+  closeFlatPeople(): void {
+    this.flatPeopleSource = null;
+    this.selectedPlaceLabel = '';
   }
 
   openNeighborhoods(): void {

@@ -120,20 +120,20 @@ export class EventGateTicketService {
     registrationId: string
   ): Promise<EventGateTicket> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
     if (!this.eventService.isCurrentUserAdmin(event)) {
       throw new Error('Apenas o administrador do evento pode emitir ingressos.');
     }
     if (!event.gateTicketControlEnabled) {
-      throw new Error('Controle de ingresso nao esta ativo neste evento.');
+      throw new Error('Controle de ingresso não está ativo neste evento.');
     }
 
     const registration = await this.loadRegistrationById(eventId, registrationId);
     if (!registration) {
-      throw new Error('Inscricao nao encontrada.');
+      throw new Error('Inscrição não encontrada.');
     }
     if (!registration.get('isEffectivelyConfirmed')) {
-      throw new Error('Participante ainda nao esta confirmado para receber ingresso.');
+      throw new Error('Participante ainda não está confirmado para receber ingresso.');
     }
 
     await this.ensureGateTicketIssued(registration, eventId);
@@ -145,14 +145,14 @@ export class EventGateTicketService {
     registrationId: string
   ): Promise<EventGateTicket | null> {
     const event = await this.eventService.getById(eventId);
-    if (!event) throw new Error('Evento nao encontrado.');
+    if (!event) throw new Error('Evento não encontrado.');
     if (!this.eventService.isCurrentUserAdmin(event)) {
       throw new Error('Apenas o administrador do evento pode cancelar ingressos.');
     }
 
     const registration = await this.loadRegistrationById(eventId, registrationId);
     if (!registration) {
-      throw new Error('Inscricao nao encontrada.');
+      throw new Error('Inscrição não encontrada.');
     }
 
     registration.set('gateTicketCancelledAt', new Date());

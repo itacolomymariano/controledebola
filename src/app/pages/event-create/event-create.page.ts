@@ -386,7 +386,7 @@ export class EventCreatePage implements OnInit, OnDestroy {
 
     } catch (error: unknown) {
 
-      const message = error instanceof Error ? error.message : 'Nao foi possivel criar o evento.';
+      const message = error instanceof Error ? error.message : 'Não foi possível criar o evento.';
 
       await this.showError(message);
 
@@ -418,17 +418,17 @@ export class EventCreatePage implements OnInit, OnDestroy {
 
     if (this.form.get('name')?.invalid) missing.push('Nome do evento');
 
-    if (this.form.get('startDate')?.invalid) missing.push('Data de inicio');
+    if (this.form.get('startDate')?.invalid) missing.push('Data de início');
 
-    if (this.form.get('startTime')?.invalid) missing.push('Hora de inicio');
+    if (this.form.get('startTime')?.invalid) missing.push('Hora de início');
 
-    if (this.form.get('endDate')?.invalid) missing.push('Data de termino');
+    if (this.form.get('endDate')?.invalid) missing.push('Data de término');
 
-    if (this.form.get('endTime')?.invalid) missing.push('Hora de termino');
+    if (this.form.get('endTime')?.invalid) missing.push('Hora de término');
 
-    if (this.form.get('address')?.invalid) missing.push('Endereco validado (selecione na lista)');
+    if (this.form.get('address')?.invalid) missing.push('Endereço validado (selecione na lista)');
 
-    if (this.form.get('participationFee')?.invalid) missing.push('Valor da participacao');
+    if (this.form.get('participationFee')?.invalid) missing.push('Valor da participação');
 
 
 
@@ -520,14 +520,14 @@ export class EventCreatePage implements OnInit, OnDestroy {
     let message = `Aviso de novo evento enviado para ${devices} aparelho(s) (${audience} pessoa(s) na pelada).`;
     if (!push) {
       message =
-        'Evento criado, mas o aviso push nao foi confirmado. Publique o Cloud Code e tente de novo.';
+        'Evento criado, mas o aviso push não foi confirmado. Publique o Cloud Code e tente de novo.';
     } else if (skipped === 'empty_audience') {
-      message = 'Evento criado. Ninguem alem do admin esta na lista da pelada para receber o aviso.';
+      message = 'Evento criado. Ninguem além do admin esta na lista da pelada para receber o aviso.';
     } else if (skipped === 'already_sent') {
-      message = 'Evento criado. O aviso de novo evento ja tinha sido enviado.';
+      message = 'Evento criado. O aviso de novo evento já tinha sido enviado.';
     } else if (devices === 0) {
       message =
-        'Evento criado, mas nenhum aparelho tem token de notificacao. No outro celular: abra o app logado e ligue Notificacoes no menu.';
+        'Evento criado, mas nenhum aparelho tem token de notificação. No outro celular: abra o app logado e ligue Notificações no menu.';
     }
     const alert = await this.alertCtrl.create({
       header: this.i18n.t('eventCreate.createdHeader'),

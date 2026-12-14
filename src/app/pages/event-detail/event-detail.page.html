@@ -297,12 +297,12 @@
     @if (teamMatchGoalkeeperWarning) {
       <ion-card color="warning" class="ion-margin-top">
         <ion-card-header>
-          <ion-card-title>Goleiro sem confirmacao</ion-card-title>
+          <ion-card-title>Goleiro sem confirmação</ion-card-title>
         </ion-card-header>
         <ion-card-content>
           <p>{{ teamMatchGoalkeeperWarning }}</p>
           <p>
-            Confirme o pagamento/inscricao do goleiro convocado ou ajuste a convocacao do time.
+            Confirme o pagamento/inscrição do goleiro convocado ou ajuste a convocação do time.
           </p>
         </ion-card-content>
       </ion-card>
@@ -420,7 +420,7 @@
             <div>
               <ion-card-title>Negociacao/Contratacoes</ion-card-title>
               <ion-card-subtitle>
-                Convide atletas, arbitros, profissionais e torcedores para o evento
+                Convide atletas, árbitros, profissionais e torcedores para o evento
               </ion-card-subtitle>
             </div>
             <ion-button fill="clear" size="small" class="event-panel-back" (click)="closeHiringPanel()">
@@ -567,21 +567,21 @@
           <p><strong>Local:</strong> {{ formatReviewLocation(reviewProfile) }}</p>
         }
         @if (reviewProfile.primaryPosition) {
-          <p><strong>Posicao:</strong> {{ reviewProfile.primaryPosition }}</p>
+          <p><strong>Posição:</strong> {{ reviewProfile.primaryPosition }}</p>
         }
         @if (reviewProfile.favoriteProTeam) {
-          <p><strong>Time do coracao:</strong> {{ reviewProfile.favoriteProTeam }}</p>
+          <p><strong>Time do coração:</strong> {{ reviewProfile.favoriteProTeam }}</p>
         }
         @if (reviewProfile.isAthlete) {
-          <p><strong>Pontuacao no App:</strong> {{ (reviewProfile.appScore ?? 0) | number:'1.0-1' }} pts</p>
+          <p><strong>Pontuação no App:</strong> {{ (reviewProfile.appScore ?? 0) | number:'1.0-1' }} pts</p>
           <p>
-            <strong>Cartoes (App):</strong>
+            <strong>Cartões (App):</strong>
             amarelo {{ reviewProfile.yellowCards ?? 0 }} · vermelho {{ reviewProfile.redCards ?? 0 }}
           </p>
           <p><strong>Gols (App):</strong> {{ reviewProfile.goals ?? 0 }}</p>
         }
         @if (reviewProfile.sumulaObservations.length) {
-          <h3 class="ion-margin-top">Observacoes de sumulas</h3>
+          <h3 class="ion-margin-top">Observações de súmulas</h3>
           <ion-list lines="none" class="playful-elevated-list">
             @for (entry of reviewProfile.sumulaObservations; track entry.eventId) {
               <ion-item>
@@ -597,14 +597,14 @@
                   }
                   <p>{{ entry.observation }}</p>
                   @if (entry.yellowCards || entry.redCards) {
-                    <p>Cartoes: A {{ entry.yellowCards }} · V {{ entry.redCards }}</p>
+                    <p>Cartões: A {{ entry.yellowCards }} · V {{ entry.redCards }}</p>
                   }
                 </ion-label>
               </ion-item>
             }
           </ion-list>
         } @else {
-          <p class="ion-margin-top">Nenhuma observacao de sumula registrada no App.</p>
+          <p class="ion-margin-top">Nenhuma observação de súmula registrada no App.</p>
         }
         <ion-button expand="block" class="ion-margin-top" (click)="openAthleteFullProfile(reviewProfile.userId)">
           {{ 'profile.openFullAthlete' | t }}

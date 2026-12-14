@@ -4,7 +4,7 @@
     <ion-buttons slot="start">
       <ion-back-button [text]="'common.back' | t" [defaultHref]="'/event/' + eventId + '/mural/media'"></ion-back-button>
     </ion-buttons>
-    <ion-title>Radio do evento</ion-title>
+    <ion-title>Rádio do evento</ion-title>
   </ion-toolbar>
 </ion-header>
 
@@ -22,18 +22,18 @@
 
   @if (!loading && !loadError && dashboard && !dashboard.cloudAvailable) {
     <ion-card color="warning">
-      <ion-card-content>Conteudo de midia indisponivel no momento.</ion-card-content>
+      <ion-card-content>Conteúdo de mídia indisponivel no momento.</ion-card-content>
     </ion-card>
   }
 
   @if (!loading && !loadError && dashboard?.cloudAvailable) {
     <ion-card class="media-article">
       <ion-card-header>
-        <ion-card-title>Narracao de gol</ion-card-title>
+        <ion-card-title>Narração de gol</ion-card-title>
       </ion-card-header>
       <ion-card-content>
         @if (!dashboard?.radioNarration) {
-          <ion-note>Nenhuma narracao publicada ainda.</ion-note>
+          <ion-note>Nenhuma narração publicada ainda.</ion-note>
         } @else {
           <h2>{{ dashboard!.radioNarration!.title }}</h2>
           @if (dashboard!.radioNarration!.description) {

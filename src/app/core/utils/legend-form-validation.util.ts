@@ -23,7 +23,7 @@ export function collectLegendFormValidationMessages(
 
   const addressControl = form.get('address') ?? form.get('location');
   if (addressControl?.hasError('addressIncomplete')) {
-    messages.push('Informe e confirme o endereco completo (busque pelo CEP ou mapa).');
+    messages.push('Informe e confirme o endereço completo (busque pelo CEP ou mapa).');
   }
 
   return messages;
@@ -41,7 +41,7 @@ function appendBirthDateMessages(
   if (control.hasError('incompleteBirthDate')) {
     messages.push(`Selecione dia, mes e ano da ${label}.`);
   } else if (control.hasError('invalidBirthDate')) {
-    messages.push(`${capitalize(label)} invalida.`);
+    messages.push(`${capitalize(label)} inválida.`);
   }
 }
 
