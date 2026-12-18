@@ -7,8 +7,9 @@ Documento vivo para acelerar intervencoes futuras. Complementa `AGENTS.md` e `do
 ### 2026-12-18 — YouTube marca, site e app Sobre
 
 - URL canônica nas redes: `https://www.youtube.com/@ControleDeBolaApp` em `controledebolasite/src/config/social.ts` (rodapé, `/sobre`, CTA na home) e `minhapelada/src/app/core/config/social-links.config.ts` (tela **Sobre** → Redes sociais, ícone `logo-youtube`).
-- Site: seção **Veja o app** + strip em `/download`; ícone YouTube em `SocialIcon.astro`. Commit/push `controledebolasite` pendente até aprovação push `master`.
-- Canal marca: criação em andamento no Chrome do usuário (handle `@ControleDeBolaApp` validado); botão **Criar canal** pode exigir encurtar o **Nome** ou upload de ícone. Short narrado local: `.tmp/play-shots/yt-organizar-pelada-narrado.mp4`.
+- Site: deploy `controledebolasite` **master** `f06d72a` (marketing, CTA YouTube, rodapé/`/sobre`). Cloudflare Pages — conferir propagação se a home ainda não mostrar “Veja o app”.
+- App: commit `2b41ac3` — YouTube em **Sobre** (push `main` quando aprovado).
+- Canal marca: Studio aberto (`studio.youtube.com`, welcome “Continuar”). Handle `@ControleDeBolaApp`. Pendente: ícone, descrição/links, upload Short `.tmp/play-shots/yt-organizar-pelada-narrado.mp4`.
 
 ### 2026-12-17 — YouTube, Short de organizar a pelada
 
