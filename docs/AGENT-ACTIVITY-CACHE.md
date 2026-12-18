@@ -9,7 +9,8 @@ Documento vivo para acelerar intervencoes futuras. Complementa `AGENTS.md` e `do
 - URL canônica nas redes: `https://www.youtube.com/@ControleDeBolaApp` em `controledebolasite/src/config/social.ts` (rodapé, `/sobre`, CTA na home) e `minhapelada/src/app/core/config/social-links.config.ts` (tela **Sobre** → Redes sociais, ícone `logo-youtube`).
 - Site: deploy `controledebolasite` **master** `f06d72a` (marketing, CTA YouTube, rodapé/`/sobre`). Cloudflare Pages — conferir propagação se a home ainda não mostrar “Veja o app”.
 - App: commit `2b41ac3` — YouTube em **Sobre** (push `main` quando aprovado).
-- Canal marca: Studio aberto (`studio.youtube.com`, welcome “Continuar”). Handle `@ControleDeBolaApp`. Pendente: ícone, descrição/links, upload Short `.tmp/play-shots/yt-organizar-pelada-narrado.mp4`.
+- Canal marca: `@ControleDeBolaApp` (`UC00RgoiN6TnMUnN-qRGEa_Q`). Perfil publicado (2026-12-18): nome **Controle de Bola**, descrição ASO + link `https://controledebola.com/app`, link fixo **Baixar o app**, ícone `ic_launcher` 192×192.
+- Short: upload Studio de `yt-organizar-pelada.mp4` (685 KB; narrado 1,5 MB deu erro de player). Título/descrição preenchidos; **não é conteúdo para crianças**; envio concluído — processamento/verificação de direitos ~10 min; rascunho **Salvar** clicado. Conferir **Conteúdo → Shorts** e **Publicar** quando processamento terminar (ou republicar narrado manualmente).
 
 ### 2026-12-17 — YouTube, Short de organizar a pelada
 
