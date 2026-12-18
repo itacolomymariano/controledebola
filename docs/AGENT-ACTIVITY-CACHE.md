@@ -2,7 +2,49 @@
 
 Documento vivo para acelerar intervencoes futuras. Complementa `AGENTS.md` e `docs/GUIA-CICLO-DE-VIDA-E-ARQUITETURA.md` — nao os substitui.
 
-**Ultima atualizacao:** 2026-12-14 (lojas 1.0.19 / AAB 446)
+**Ultima atualizacao:** 2026-12-18 (YouTube @ControleDeBolaApp + site)
+
+### 2026-12-18 — YouTube marca, site e app Sobre
+
+- URL canônica nas redes: `https://www.youtube.com/@ControleDeBolaApp` em `controledebolasite/src/config/social.ts` (rodapé, `/sobre`, CTA na home) e `minhapelada/src/app/core/config/social-links.config.ts` (tela **Sobre** → Redes sociais, ícone `logo-youtube`).
+- Site: seção **Veja o app** + strip em `/download`; ícone YouTube em `SocialIcon.astro`. Commit/push `controledebolasite` pendente até aprovação push `master`.
+- Canal marca: criação em andamento no Chrome do usuário (handle `@ControleDeBolaApp` validado); botão **Criar canal** pode exigir encurtar o **Nome** ou upload de ícone. Short narrado local: `.tmp/play-shots/yt-organizar-pelada-narrado.mp4`.
+
+### 2026-12-17 — YouTube, Short de organizar a pelada
+
+- Conta autorizada: **Itacolomy Mariano**. Studio `UCgCVVDZsdL0Q5OinG57dFmQ`. Sem canal novo e sem sair da conta.
+- Um Short público, 21 s, vertical, sem narração e sem anúncio: https://www.youtube.com/shorts/CaGK0DSYgAU
+- Título: `Como organizar a pelada no Controle de Bola`. Marcado como não destinado a crianças. Sem agendamento.
+- A tela veio da gravação do Samsung (ferramentas do evento: participantes, súmula, votação, mural, fotos). Sem lista de nomes, sem PIX e sem idade. Cartões de abertura e de fechamento com `https://controledebola.com/app` e “App Store e Google Play”.
+- O Studio avisou que o link externo só fica clicável depois de uma verificação única do canal. O endereço está na descrição.
+- Arquivo local: `.tmp/play-shots/yt-organizar-pelada.mp4`. Sem commit.
+
+### 2026-12-17 — Facebook Controle de Bola, post e foto de perfil
+
+- Sessão do Chrome é a dona do perfil `https://www.facebook.com/profile.php?id=100070129624382` (nome Controle de Bola, categoria esportes e lazer). Sem Página nova, sem anúncio, sem story.
+- Feed: 1 post público, `https://www.facebook.com/permalink.php?story_fbid=pfbid021rNtpe9S3bJnT2D8o5Pu4QLnJVby7kNebh69Cwu82rrzeNvDovW8Uiw5htKvb6GTI&id=100070129624382`. Imagem `.tmp/play-shots/ig-03-ferramentas.png`. Texto de pelada/rachão/society com o link clicável `https://controledebola.com/app`. Story desativado, turbinar desligado, “Ligar agora” recusado.
+- Foto do perfil trocada: saiu o recorte só da chuteira; entrou o ícone quadrado do app (chuteira e bola com “Controle de Bola”), público, sem foto temporária.
+- Bio “Sobre você” continua vazia. O editor abriu sem senha, mas o texto não foi salvo. Sem commit.
+
+### 2026-12-17 — Instagram @controledebolaapp, post publicado
+
+- Sessão do Chrome é a dona de `@controledebolaapp` (botões “Editar perfil” e “Ver Itens Arquivados”). Nome da conta continua “Controle de Bola App”.
+- Bio no texto: `Organize pelada, rachão e society.` e `https://controledebola.com/app`. O campo de site do Instagram só edita no celular; o link ficou na bio.
+- Feed: 1 post, `https://www.instagram.com/p/DhEU_C_AFp1/`. Imagem `.tmp/play-shots/ig-03-ferramentas.png` (play-03 sem a barra de status, corte Original). Legenda de pelada/rachão/society, com o link da bio. Sem Reel, sem Stories, sem os outros seis posts.
+- Doc da legenda: `docs/ASO-E-CONTEUDO-DIVULGACAO.md`. Sem commit.
+
+### 2026-12-17 — App Store 1.0.19, sem versão nova
+
+- Texto promocional salvo na versão 1.0.19 (447), Português (Brasil), e confirmado depois de recarregar a página: `Organize pelada, rachão e society. Confirme quem vai, monte os times, controle o caixa e celebre o craque no mural. Sem a bagunça do WhatsApp.` (142/170). Não indexa a busca.
+- Subtítulo **não** mudou. Em Informações do app, `input#subtitle` está `disabled: true`. Continua `Rede Social do Futebol Amador`. Alvo da próxima versão: `Pelada, rachão e society`. Palavras-chave da próxima versão (não colar na 1.0.19): `peladas,rachao,racha,fut7,futsal,várzea,baba,mensalidade,caixa,sorteio,juiz,amador,árbitro,presença`.
+- Sem IPA, sem 1.0.20, sem análise. Nome segue Controle de Bola. Doc: `docs/ASO-E-CONTEUDO-DIVULGACAO.md`.
+
+### 2026-12-17 — Ficha Play “Pelada rachão society” (rascunho)
+
+- Play Console, listagem personalizada **não publicada**. Nome interno `Pelada rachão society` (o nome público `Controle de Bola` já existe em outra ficha). Nome na loja: **Controle de Bola**. País Brasil, 43 palavras-chave de pelada/rachão/society. Lançamento 50%, sem data de término.
+- Texto: breve `Rede social do futebol amador. Organize pelada, rachão e society.` Descrição completa do `docs/ASO-E-CONTEUDO-DIVULGACAO.md`.
+- Gráficos: 3 capturas 1080×1920 do aparelho (quem vai, peladas, ferramentas), ícone `icone.png` 512×512 da biblioteca, recurso gráfico 1024×500 igual ao da ficha publicada (a biblioteca não listava esse arquivo no filtro 1024×500; reenvio em PNG sem alfa). Sem YouTube. Sem capturas dobráveis.
+- Enviada para revisão em 17 de dez. de 2026: idioma pt-BR (nome Controle de Bola) e público-alvo de 0% para 50%. Play: “Alterações em análise”. Publicação gerenciada desativada; a Google ainda analisa (pode levar dias).
 
 ### 2026-12-14 — Release lojas 1.0.19
 

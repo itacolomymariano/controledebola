@@ -18,4 +18,10 @@ export const SOCIAL_LINKS: SocialLink[] = [
     icon: 'logo-instagram',
     url: 'https://www.instagram.com/controledebolaapp/',
   },
+  {
+    id: 'youtube',
+    label: 'YouTube',
+    icon: 'logo-youtube',
+    url: 'https://www.youtube.com/@ControleDeBolaApp',
+  },
 ];
